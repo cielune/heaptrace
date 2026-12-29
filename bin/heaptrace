@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# heaptrace : point d'entrée en ligne de commande.
+#
+#   heaptrace run [--alloc <lib.so>] [--out <fichier>] -- <programme> [args...]
+#   heaptrace analyze <journal> [--strict] [--align <n>] [--html <fichier>] [--limit <n>]
+#
+# Variable d'environnement facultative :
+#   HEAPTRACE_LIB   chemin de libheaptrace.so (défaut : <dépôt>/build/libheaptrace.so)
+#
+# Codes de sortie de `run` :
+#   code du programme tracé s'il a pu être lancé ;
+#   2 en cas d'erreur d'usage ou de bibliothèque manquante ;
+#   127 si le programme à tracer est introuvable.
+
+set -u
+
+# Racine du dépôt, en suivant d'éventuels liens symboliques vers ce script.
+SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}")"
+ROOT="$(cd -- "$(dirname -- "$SCRIPT_PATH")/.." && pwd)"
+TRACER_LIB="${HEAPTRACE_LIB:-$ROOT/build/libheaptrace.so}"
+DEFAULT_OUT="heaptrace.log"
+
+usage() {
+    cat <<'EOF'
+Usage :
+  heaptrace run [--alloc <lib.so>] [--out <fichier>] -- <programme> [args...]
+  heaptrace analyze <journal> [--strict] [--align <n>] [--html <fichier>] [--limit <n>]
+
+Commandes :
+  run       lance le programme avec le traceur préchargé et écrit un journal
+  analyze   analyse un journal : anomalies, fuites, métriques (code de sortie 0, 1 ou 2)
+
+Options de run :
+  --alloc <lib.so>   bibliothèque d'allocation à tracer (défaut : glibc)
+  --out <fichier>    journal à écrire (défaut : heaptrace.log)
+  -h, --help         affiche cette aide
+
+Le code de sortie de `run` est celui du programme tracé.
+EOF
+}
+
+die() {
+    echo "heaptrace: $*" >&2
+    exit 2
+}
+
+cmd_run() {
+    local alloc="" out=""
+
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --alloc)
+                [ $# -ge 2 ] || die "--alloc demande un argument"
+                alloc="$2"; shift 2 ;;
+            --alloc=*)
+                alloc="${1#--alloc=}"; shift ;;
+            --out)
+                [ $# -ge 2 ] || die "--out demande un argument"
+                out="$2"; shift 2 ;;
+            --out=*)
+                out="${1#--out=}"; shift ;;
+            -h|--help)
+                usage; exit 0 ;;
+            --)
+                shift; break ;;
+            -*)
+                die "option inconnue : $1 (voir 'heaptrace --help')" ;;
+            *)
+                break ;;
+        esac
+    done
+
+    [ $# -gt 0 ] || die "aucun programme à lancer. Usage : heaptrace run [options] -- <programme> [args...]"
+
+    # 4.1 : le traceur doit avoir été construit.
+    if [ ! -f "$TRACER_LIB" ]; then
+        {
+            echo "heaptrace: bibliothèque de traçage introuvable : $TRACER_LIB"
+            echo "heaptrace: construisez-la avec : make -C \"$ROOT\""
+        } >&2
+        exit 2
+    fi
+
+    # 4.2 : LD_PRELOAD = traceur d'abord, puis l'allocateur testé. Cet ordre
+    # est ce qui permet au traceur de retrouver l'allocateur par
+    # dlsym(RTLD_NEXT). Séparateur ':' : pas de ':' ni d'espace dans les chemins.
+    local preload
+    preload="$(readlink -f -- "$TRACER_LIB")"
+    if [ -n "$alloc" ]; then
+        [ -f "$alloc" ] || die "bibliothèque d'allocation introuvable : $alloc"
+        preload="$preload:$(readlink -f -- "$alloc")"
+    fi
+
+    # Chemin du journal rendu absolu : il reste valable si le programme change
+    # de répertoire courant.
+    [ -n "$out" ] || out="$DEFAULT_OUT"
+    out="$(readlink -m -- "$out")"
+
+    # Le programme doit exister (dans le PATH ou par son chemin).
+    if ! command -v -- "$1" >/dev/null 2>&1; then
+        echo "heaptrace: programme introuvable : $1" >&2
+        exit 127
+    fi
+
+    # 4.3 : lancement. Les variables ne s'appliquent qu'à ce programme, pas à
+    # ce script.
+    # Le programme garde la vraie sortie d'erreur (descripteur 3 = copie de
+    # stderr). Celle de ce script est coupée pendant l'exécution : sinon bash
+    # ajouterait sa propre ligne "Aborted (core dumped)" avec un numéro de
+    # processus, qui n'est pas la sortie du programme.
+    { LD_PRELOAD="$preload" HEAPTRACE_OUT="$out" "$@" 2>&3; } 3>&2 2>/dev/null
+    local rc=$?
+
+    if [ "$rc" -gt 128 ] && [ "$rc" -lt 193 ]; then
+        echo "heaptrace: code de sortie $rc (signal $(kill -l $((rc - 128)) 2>/dev/null) si le programme a été tué)" >&2
+    fi
+    if [ -f "$out" ]; then
+        echo "heaptrace: journal écrit dans $out" >&2
+    fi
+    exit "$rc"
+}
+
+cmd_analyze() {
+    command -v python3 >/dev/null 2>&1 || die "python3 est introuvable (requis par 'analyze', version 3.10 ou plus)"
+    # exec : le code de sortie de l'analyseur (0, 1 ou 2) devient celui du script.
+    PYTHONPATH="$ROOT/analyzer${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m heaptrace_analyze "$@"
+}
+
+[ $# -gt 0 ] || { usage >&2; exit 2; }
+
+case "$1" in
+    run)          shift; cmd_run "$@" ;;
+    analyze)      shift; cmd_analyze "$@" ;;
+    -h|--help|help) usage; exit 0 ;;
+    *)            die "commande inconnue : $1 (voir 'heaptrace --help')" ;;
+esac
