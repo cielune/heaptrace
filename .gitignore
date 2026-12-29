@@ -1,0 +1,64 @@
+# --- Spécifications de travail ---------
+/specs/
+
+# --- Allocateur personnel : ne jamais le versionner (exigence 10.4) --------
+# L'outil le trace avec --alloc, depuis un chemin hors du dépôt. Ces motifs
+# protègent contre un ajout accidentel s'il est copié ici.
+libmalloc*
+/private/
+/perso/
+
+# --- Journaux et rapports générés ------------------------------------------
+# Les journaux d'essai écrits à la main restent versionnés (tests/traces).
+*.log
+!/tests/traces/*.log
+# Rapports HTML produits par 'heaptrace analyze --html' à la racine.
+# Le modèle de page (viewer/) et les captures de docs/ restent versionnés.
+/rapport*.html
+/report*.html
+
+# --- C : compilation -------------------------------------------------------
+/build/
+*.o
+*.so
+*.so.*
+*.a
+*.d
+*.gcda
+*.gcno
+
+# Binaires des programmes d'essai : on ne versionne que les sources.
+/tests/programs/*
+!/tests/programs/*.c
+!/tests/programs/*.h
+
+# Fichiers produits par les plantages et les débogueurs
+core
+core.[0-9]*
+vgcore.*
+.gdb_history
+*.dSYM/
+
+# --- Python ------------------------------------------------------------------
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Secrets et environnement local -------------------------------------------
+.env
+
+# --- Éditeurs et système -------------------------------------------------------
+.vscode/
+.idea/
+.cache/
+compile_commands.json
+*.swp
+*~
+.DS_Store
+Thumbs.db
