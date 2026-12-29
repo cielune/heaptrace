@@ -1,0 +1,5 @@
+# heaptrace v1 pid=302
+# Attendu : 1 INVALID_FREE au seq 2 (adresse à l'intérieur du bloc 0x1000, taille 64), rien d'autre.
+M 1 64 0x1000
+F 2 0x1010
+F 3 0x1000

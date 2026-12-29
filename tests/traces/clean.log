@@ -1,0 +1,16 @@
+# heaptrace v1 pid=100
+# Journal sain : 0 anomalie, 0 fuite. M=3 C=1 R=3 F=6 (13 événements).
+# Pic : 428 octets au seq 5 (3 blocs). Realloc : 1 sur place, 1 déplacé, 1 avec ancien pointeur nul.
+M 1 100 0x1000
+C 2 10 8 0x1070
+M 3 24 0x2000
+R 4 0x1070 128 0x1070
+R 5 0x2000 200 0x3000
+F 6 0x0
+F 7 0x1000
+F 8 0x1070
+F 9 0x3000
+M 10 64 0x1000
+F 11 0x1000
+R 12 0x0 32 0x1000
+F 13 0x1000

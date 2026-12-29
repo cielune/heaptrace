@@ -1,0 +1,23 @@
+heaptrace : rapport d'analyse
+Journal : realloc_cases.log (format v1, pid 309)
+Événements : 8 (M=1 C=0 R=6 F=1)
+  realloc : sur place 1, déplacés 1, ancien pointeur nul 2, taille 0 libérant le bloc 1, échoués (bloc conservé) 1
+  allocations échouées (adresse nulle) : 2
+
+Mémoire (tailles demandées, vues du programme) :
+  pic d'octets vivants : 256 octets au seq 7, dans 1 bloc
+  blocs vivants à la fin du journal : 0 (0 octet)
+  utilisation de l'étendue : moyenne 100.0 %, minimum 100.0 %
+  fragmentation externe : moyenne 0.000, maximum 0.000 (au seq 1)
+
+Fuites : aucune
+Anomalies : aucune
+Informations : 1
+  seq 2 : INFO_ZERO_SIZE à 0x1000 : realloc(p, 0) : comportement dépendant de l'implémentation (NULL ou pointeur unique), pas une erreur
+
+Résultat : aucune anomalie ni fuite (code de sortie 0)
+
+Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
+  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
+  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
+  du programme, pas la mémoire réellement consommée par l'allocateur.

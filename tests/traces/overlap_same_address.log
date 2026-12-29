@@ -1,0 +1,6 @@
+# heaptrace v1 pid=305
+# Attendu : 1 OVERLAP au seq 2 (même adresse retournée deux fois). Les deux free suivants sont valides.
+M 1 32 0x1000
+M 2 32 0x1000
+F 3 0x1000
+F 4 0x1000

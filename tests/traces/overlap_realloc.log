@@ -1,0 +1,7 @@
+# heaptrace v1 pid=306
+# Attendu : 1 OVERLAP au seq 3 : le realloc sur place agrandit le bloc 0x1000 jusqu'à 0x1080, sur le bloc 0x1040.
+M 1 64 0x1000
+M 2 64 0x1040
+R 3 0x1000 128 0x1000
+F 4 0x1000
+F 5 0x1040

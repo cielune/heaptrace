@@ -1,0 +1,6 @@
+# heaptrace v1 pid=310
+# Attendu : 1 DOUBLE_FREE au seq 3 : l'ancien bloc 0x1000 a été libéré par le realloc du seq 2.
+M 1 64 0x1000
+R 2 0x1000 256 0x2000
+F 3 0x1000
+F 4 0x2000

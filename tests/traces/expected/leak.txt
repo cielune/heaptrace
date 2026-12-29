@@ -1,0 +1,21 @@
+heaptrace : rapport d'analyse
+Journal : leak.log (format v1, pid 303)
+Événements : 4 (M=3 C=0 R=0 F=1)
+
+Mémoire (tailles demandées, vues du programme) :
+  pic d'octets vivants : 224 octets au seq 3, dans 3 blocs
+  blocs vivants à la fin du journal : 2 (96 octets)
+  utilisation de l'étendue : moyenne 49.3 %, minimum 16.7 %
+  fragmentation externe : moyenne 0.091, maximum 0.364 (au seq 3)
+
+Fuites : 2 blocs, 96 octets non libérés
+  seq 1 : LEAK à 0x1000 : bloc 0x1000 de 32 octets alloué au seq 1 jamais libéré
+  seq 3 : LEAK à 0x1200 : bloc 0x1200 de 64 octets alloué au seq 3 jamais libéré
+Anomalies : aucune
+
+Résultat : 0 anomalie et 2 fuites (code de sortie 1)
+
+Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
+  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
+  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
+  du programme, pas la mémoire réellement consommée par l'allocateur.

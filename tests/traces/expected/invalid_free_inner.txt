@@ -1,0 +1,20 @@
+heaptrace : rapport d'analyse
+Journal : invalid_free_inner.log (format v1, pid 302)
+Événements : 3 (M=1 C=0 R=0 F=2)
+
+Mémoire (tailles demandées, vues du programme) :
+  pic d'octets vivants : 64 octets au seq 1, dans 1 bloc
+  blocs vivants à la fin du journal : 0 (0 octet)
+  utilisation de l'étendue : moyenne 100.0 %, minimum 100.0 %
+  fragmentation externe : moyenne 0.000, maximum 0.000 (au seq 1)
+
+Fuites : aucune
+Anomalies : 1
+  seq 2 : INVALID_FREE à 0x1010 : free de 0x1010, adresse à l'intérieur du bloc 0x1000 (taille 64, alloué au seq 1) sans en être le début
+
+Résultat : 1 anomalie et 0 fuite (code de sortie 1)
+
+Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
+  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
+  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
+  du programme, pas la mémoire réellement consommée par l'allocateur.

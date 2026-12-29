@@ -1,0 +1,22 @@
+heaptrace : rapport d'analyse
+Journal : misaligned.log (format v1, pid 307)
+Événements : 5 (M=1 C=1 R=1 F=2)
+  realloc : déplacés 1
+
+Mémoire (tailles demandées, vues du programme) :
+  pic d'octets vivants : 96 octets au seq 3, dans 2 blocs
+  blocs vivants à la fin du journal : 0 (0 octet)
+  utilisation de l'étendue : moyenne 56.3 %, minimum 2.3 %
+  fragmentation externe : moyenne 0.000, maximum 0.000 (au seq 1)
+
+Fuites : aucune
+Anomalies : 2
+  seq 1 : MISALIGNED à 0x1008 : adresse 0x1008 non alignée sur 16 octets (reste 8)
+  seq 3 : MISALIGNED à 0x2004 : adresse 0x2004 non alignée sur 16 octets (reste 4)
+
+Résultat : 2 anomalies et 0 fuite (code de sortie 1)
+
+Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
+  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
+  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
+  du programme, pas la mémoire réellement consommée par l'allocateur.

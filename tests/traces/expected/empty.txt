@@ -1,0 +1,16 @@
+heaptrace : rapport d'analyse
+Journal : empty.log (format v1, pid 1)
+Événements : 0 (M=0 C=0 R=0 F=0)
+
+Mémoire (tailles demandées, vues du programme) :
+  aucun événement dans le journal
+
+Fuites : aucune
+Anomalies : aucune
+
+Résultat : aucune anomalie ni fuite (code de sortie 0)
+
+Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
+  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
+  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
+  du programme, pas la mémoire réellement consommée par l'allocateur.

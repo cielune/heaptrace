@@ -1,0 +1,7 @@
+# heaptrace v1 pid=312
+# Adresse réutilisée : le free du seq 4 est normal. Attendu : 1 seul DOUBLE_FREE, au seq 5.
+M 1 64 0x1000
+F 2 0x1000
+M 3 64 0x1000
+F 4 0x1000
+F 5 0x1000

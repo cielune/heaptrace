@@ -1,0 +1,20 @@
+heaptrace : rapport d'analyse
+Journal : reuse_address.log (format v1, pid 312)
+Événements : 5 (M=2 C=0 R=0 F=3)
+
+Mémoire (tailles demandées, vues du programme) :
+  pic d'octets vivants : 64 octets au seq 1, dans 1 bloc
+  blocs vivants à la fin du journal : 0 (0 octet)
+  utilisation de l'étendue : moyenne 100.0 %, minimum 100.0 %
+  fragmentation externe : moyenne 0.000, maximum 0.000 (au seq 1)
+
+Fuites : aucune
+Anomalies : 1
+  seq 5 : DOUBLE_FREE à 0x1000 : free de 0x1000, déjà libérée au seq 4 et non réallouée depuis
+
+Résultat : 1 anomalie et 0 fuite (code de sortie 1)
+
+Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
+  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
+  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
+  du programme, pas la mémoire réellement consommée par l'allocateur.

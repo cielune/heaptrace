@@ -1,0 +1,21 @@
+heaptrace : rapport d'analyse
+Journal : clean.log (format v1, pid 100)
+Événements : 13 (M=3 C=1 R=3 F=6)
+  realloc : sur place 1, déplacés 1, ancien pointeur nul 1
+  free(NULL) : 1
+
+Mémoire (tailles demandées, vues du programme) :
+  pic d'octets vivants : 428 octets au seq 5, dans 3 blocs
+  blocs vivants à la fin du journal : 0 (0 octet)
+  utilisation de l'étendue : moyenne 51.9 %, minimum 4.0 %
+  fragmentation externe : moyenne 0.001, maximum 0.003 (au seq 4)
+
+Fuites : aucune
+Anomalies : aucune
+
+Résultat : aucune anomalie ni fuite (code de sortie 0)
+
+Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
+  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
+  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
+  du programme, pas la mémoire réellement consommée par l'allocateur.

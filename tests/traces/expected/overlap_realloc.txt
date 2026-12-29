@@ -1,0 +1,21 @@
+heaptrace : rapport d'analyse
+Journal : overlap_realloc.log (format v1, pid 306)
+Événements : 5 (M=2 C=0 R=1 F=2)
+  realloc : sur place 1
+
+Mémoire (tailles demandées, vues du programme) :
+  pic d'octets vivants : 192 octets au seq 3, dans 2 blocs
+  blocs vivants à la fin du journal : 0 (0 octet)
+  utilisation de l'étendue : moyenne 112.5 %, minimum 100.0 %
+  fragmentation externe : moyenne 0.000, maximum 0.000 (au seq 1)
+
+Fuites : aucune
+Anomalies : 1
+  seq 3 : OVERLAP à 0x1000 : bloc 0x1000 (taille 128, alloué au seq 3) recouvre le bloc 0x1040 (taille 64, alloué au seq 2)
+
+Résultat : 1 anomalie et 0 fuite (code de sortie 1)
+
+Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
+  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
+  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
+  du programme, pas la mémoire réellement consommée par l'allocateur.

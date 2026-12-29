@@ -1,0 +1,10 @@
+# heaptrace v1 pid=304
+# Attendu : 2 OVERLAP : au seq 2 (recouvre le bloc précédent 0x1000) et au seq 4 (recouvre le bloc suivant 0x2000).
+M 1 64 0x1000
+M 2 64 0x1020
+M 3 64 0x2000
+M 4 64 0x1ff0
+F 5 0x1000
+F 6 0x1020
+F 7 0x2000
+F 8 0x1ff0

@@ -1,0 +1,5 @@
+# heaptrace v1 pid=301
+# Attendu : 1 INVALID_FREE au seq 2 (adresse jamais retournée), rien d'autre.
+M 1 32 0x1000
+F 2 0x5000
+F 3 0x1000

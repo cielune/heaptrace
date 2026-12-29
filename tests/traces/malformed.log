@@ -1,0 +1,11 @@
+# heaptrace v1 pid=200
+# Cinq lignes mal formées (4, 6, 7, 8 et 9) : avertissements, puis analyse du reste.
+M 1 64 0x1000
+X 2 8 0x2000
+M 3 32 0x1100
+M 4 abc 0x1200
+F 5
+M 6 16 1300
+F 7 0x1100 extra
+F 8 0x1000
+F 9 0x1100
