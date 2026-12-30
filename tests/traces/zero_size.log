@@ -1,5 +1,5 @@
 # heaptrace v1 pid=308
-# Attendu : 4 informations INFO_ZERO_SIZE (seq 1, 2, 3, 5), 0 anomalie, 0 fuite, code de sortie 0.
+# Expected: 4 INFO_ZERO_SIZE informational entries (seq 1, 2, 3, 5), 0 anomalies, 0 leaks, exit code 0.
 M 1 0 0x1000
 M 2 0 0x0
 R 3 0x1000 0 0x0

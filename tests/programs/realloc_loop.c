@@ -1,16 +1,15 @@
 /*
- * realloc_loop.c : programme sain, realloc en boucle.
+ * realloc_loop.c: healthy program, realloc in a loop.
  *
- * Fait grandir un bloc de 16 en 16 octets jusqu'à 1600 octets (le premier
- * appel est realloc(NULL, 16)), puis le fait rétrécir jusqu'à 16 octets, en
- * vérifiant à chaque étape que le contenu de départ est conservé. Termine par
- * un free.
+ * Grows a block 16 bytes at a time up to 1600 bytes (the first call is
+ * realloc(NULL, 16)), then shrinks it down to 16 bytes, checking at each
+ * step that the initial content is preserved. Ends with a free.
  *
- * Événements attendus dans le journal : R=199 F=1 (200 lignes).
- * Résultat attendu de l'analyse : 0 anomalie, 0 fuite. Selon l'allocateur,
- * chaque realloc redimensionne sur place ou déplace le bloc ; les deux cas
- * doivent être traités.
- * Code de sortie du programme : 0.
+ * Expected events in the log: R=199 F=1 (200 lines).
+ * Expected analysis result: 0 anomalies, 0 leaks. Depending on the
+ * allocator, each realloc resizes in place or moves the block; both cases
+ * must be handled.
+ * Program exit code: 0.
  */
 #include "common.h"
 
@@ -24,7 +23,7 @@ int main(void)
     unsigned char *p = NULL;
     int bad = 0;
 
-    for (int i = 1; i <= MAX; i++) {            /* 100 R, dont realloc(NULL) */
+    for (int i = 1; i <= MAX; i++) {            /* 100 R, including realloc(NULL) */
         p = realloc(p, (size_t)i * STEP);
         if (p == NULL)
             return 1;
@@ -45,6 +44,6 @@ int main(void)
     }
 
     free(p);                                    /* 1 F */
-    say("realloc_loop: %d octets corrompus\n", bad);
+    say("realloc_loop: %d corrupted bytes\n", bad);
     return bad ? 1 : 0;
 }

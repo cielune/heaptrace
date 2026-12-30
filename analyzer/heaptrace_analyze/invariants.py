@@ -1,24 +1,24 @@
-"""Invariants d'un allocateur et format commun des anomalies.
+"""Allocator invariants and common anomaly format.
 
-Ce module contient les conditions de détection, sous forme de fonctions qui ne
-modifient rien. Le modèle du tas (model.py) les appelle à chaque événement.
+This module holds the detection conditions, as functions that modify
+nothing. The heap model (model.py) calls them on every event.
 
 | Type            | Condition                                                          |
 |-----------------|--------------------------------------------------------------------|
-| OVERLAP         | un bloc nouveau (ou agrandi) recouvre un bloc vivant voisin         |
-| DOUBLE_FREE     | free d'une adresse déjà libérée et non réallouée depuis             |
-| INVALID_FREE    | free d'une adresse jamais retournée, ou à l'intérieur d'un bloc     |
-| MISALIGNED      | adresse retournée non multiple de l'alignement configuré            |
-| LEAK            | bloc encore vivant à la fin du journal                              |
-| INFO_ZERO_SIZE  | malloc(0), calloc avec un produit nul, realloc(p, 0) : information  |
+| OVERLAP         | a new (or grown) block overlaps a neighboring live block            |
+| DOUBLE_FREE     | free of an address already freed and not reallocated since          |
+| INVALID_FREE    | free of an address never returned, or inside a block                |
+| MISALIGNED      | returned address not a multiple of the configured alignment         |
+| LEAK            | block still live at the end of the log                              |
+| INFO_ZERO_SIZE  | malloc(0), calloc with a zero product, realloc(p, 0): information   |
 
-Un realloc dont l'ancien pointeur n'est pas un bloc vivant est signalé comme
-DOUBLE_FREE ou INVALID_FREE (le message précise "realloc") : le realloc libère
-l'ancien bloc, donc la faute est la même.
+A realloc whose old pointer is not a live block is reported as
+DOUBLE_FREE or INVALID_FREE (the message says "realloc"): realloc frees
+the old block, so the fault is the same.
 
-Le champ seq d'une anomalie est le seq de l'événement qui la révèle. Pour LEAK,
-c'est le seq d'allocation du bloc qui fuit (c'est là que la page de
-visualisation saute).
+The seq field of an anomaly is the seq of the event that reveals it. For LEAK,
+it is the allocation seq of the leaking block (this is where the visualization
+page jumps to).
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ MISALIGNED = "MISALIGNED"
 LEAK = "LEAK"
 INFO_ZERO_SIZE = "INFO_ZERO_SIZE"
 
-#: Types qui sont de simples informations : ils n'influencent pas le code de sortie.
+#: Types that are mere information: they do not affect the exit code.
 INFO_TYPES = frozenset({INFO_ZERO_SIZE})
 
 DEFAULT_ALIGN = 16
@@ -43,7 +43,7 @@ DEFAULT_ALIGN = 16
 
 @dataclass(frozen=True)
 class Anomaly:
-    """Format commun : type, seq, adresse, message lisible."""
+    """Common format: type, seq, address, human-readable message."""
 
     type: str
     seq: int
@@ -60,14 +60,14 @@ def fmt_addr(addr: int) -> str:
 
 
 def effective_size(size: int) -> int:
-    """Taille utilisée pour détecter les chevauchements : un bloc de taille 0
-    occupe quand même son adresse (un pointeur renvoyé doit être unique)."""
+    """Size used to detect overlaps: a block of size 0
+    still occupies its address (a returned pointer must be unique)."""
     return size if size > 0 else 1
 
 
 def describe(block: "Block") -> str:
     return (
-        f"bloc {fmt_addr(block.addr)} (taille {block.size}, alloué au seq {block.alloc_seq})"
+        f"block {fmt_addr(block.addr)} (size {block.size}, allocated at seq {block.alloc_seq})"
     )
 
 
@@ -78,17 +78,17 @@ def check_misaligned(seq: int, addr: int, align: int) -> Optional[Anomaly]:
         MISALIGNED,
         seq,
         addr,
-        f"adresse {fmt_addr(addr)} non alignée sur {align} octets (reste {addr % align})",
+        f"address {fmt_addr(addr)} not aligned to {align} bytes (remainder {addr % align})",
     )
 
 
 def check_overlap(
     seq: int, new: "Block", prev: Optional["Block"], nxt: Optional["Block"]
 ) -> List[Anomaly]:
-    """Compare le bloc `new` avec ses deux voisins vivants dans l'ordre des adresses.
+    """Compares block `new` with its two live neighbors in address order.
 
-    `prev` est le dernier bloc vivant d'adresse <= new.addr, `nxt` le premier
-    d'adresse > new.addr (new n'est pas encore dans la liste).
+    `prev` is the last live block with address <= new.addr, `nxt` the first
+    with address > new.addr (new is not in the list yet).
     """
     found: List[Anomaly] = []
     new_end = new.addr + effective_size(new.size)
@@ -98,7 +98,7 @@ def check_overlap(
                 OVERLAP,
                 seq,
                 new.addr,
-                f"{describe(new)} recouvre le {describe(prev)}",
+                f"{describe(new)} overlaps {describe(prev)}",
             )
         )
     if nxt is not None and nxt.addr < new_end:
@@ -107,7 +107,7 @@ def check_overlap(
                 OVERLAP,
                 seq,
                 new.addr,
-                f"{describe(new)} recouvre le {describe(nxt)}",
+                f"{describe(new)} overlaps {describe(nxt)}",
             )
         )
     return found
@@ -120,33 +120,33 @@ def classify_bad_free(
     freed_seq: Optional[int],
     container: Optional["Block"],
 ) -> Anomaly:
-    """Décide si `what` (« free » ou « realloc ») appliqué à une adresse qui
-    n'est pas le début d'un bloc vivant est un DOUBLE_FREE ou un INVALID_FREE.
+    """Decides whether `what` ("free" or "realloc") applied to an address that
+    is not the start of a live block is a DOUBLE_FREE or an INVALID_FREE.
 
-    freed_seq   seq de la dernière libération de cette adresse si elle fait
-                partie des adresses récemment libérées, sinon None
-    container   bloc vivant qui contient l'adresse sans en être le début
+    freed_seq   seq of the last free of this address if it is among the
+                recently freed addresses, else None
+    container   live block that contains the address without it being its start
     """
     if freed_seq is not None:
         return Anomaly(
             DOUBLE_FREE,
             seq,
             addr,
-            f"{what} de {fmt_addr(addr)}, déjà libérée au seq {freed_seq} et non réallouée depuis",
+            f"{what} of {fmt_addr(addr)}, already freed at seq {freed_seq} and not reallocated since",
         )
     if container is not None:
         return Anomaly(
             INVALID_FREE,
             seq,
             addr,
-            f"{what} de {fmt_addr(addr)}, adresse à l'intérieur du {describe(container)} "
-            f"sans en être le début",
+            f"{what} of {fmt_addr(addr)}, address inside {describe(container)} "
+            f"without being its start",
         )
     return Anomaly(
         INVALID_FREE,
         seq,
         addr,
-        f"{what} de {fmt_addr(addr)}, adresse jamais retournée par l'allocateur",
+        f"{what} of {fmt_addr(addr)}, address never returned by the allocator",
     )
 
 
@@ -155,20 +155,20 @@ def zero_size_info(seq: int, call: str, addr: int) -> Anomaly:
         INFO_ZERO_SIZE,
         seq,
         addr,
-        f"{call} : comportement dépendant de l'implémentation "
-        f"(NULL ou pointeur unique), pas une erreur",
+        f"{call}: implementation-defined behavior "
+        f"(NULL or unique pointer), not an error",
     )
 
 
 def leaks(live_blocks: Iterable["Block"]) -> List[Anomaly]:
-    """Un LEAK par bloc encore vivant à la fin du journal, par seq d'allocation croissant."""
+    """One LEAK per block still live at the end of the log, by increasing allocation seq."""
     found = [
         Anomaly(
             LEAK,
             block.alloc_seq,
             block.addr,
-            f"bloc {fmt_addr(block.addr)} de {block.size} octets alloué au seq {block.alloc_seq} "
-            f"jamais libéré",
+            f"block {fmt_addr(block.addr)} of {block.size} bytes allocated at seq {block.alloc_seq} "
+            f"never freed",
         )
         for block in live_blocks
     ]

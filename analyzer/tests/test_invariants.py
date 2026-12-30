@@ -1,4 +1,4 @@
-"""Tâche 7 : détection des anomalies, sur les journaux synthétiques de tests/traces/."""
+"""Task 7: anomaly detection, on the synthetic logs in tests/traces/."""
 import pytest
 
 from heaptrace_analyze.analysis import analyze
@@ -23,7 +23,7 @@ def analyze_trace(name: str, align: int = 16):
     return analyze(parse_file(str(TRACES / name)), align=align)
 
 
-# (journal, anomalies attendues sous forme (type, seq), code de sortie)
+# (log, expected anomalies as (type, seq), exit code)
 TRACE_EXPECTATIONS = [
     ("clean.log", [], 0),
     ("empty.log", [], 0),
@@ -58,7 +58,7 @@ def test_every_trace_file_has_an_expectation():
     assert present == covered
 
 
-# --- format commun (5.8) -----------------------------------------------------
+# --- common format (5.8) -----------------------------------------------------
 
 def test_every_anomaly_has_type_seq_address_and_message():
     for name, _, _ in TRACE_EXPECTATIONS:
@@ -71,7 +71,7 @@ def test_every_anomaly_has_type_seq_address_and_message():
 
 def test_anomalies_are_sorted_by_seq():
     analysis = make_analysis("M 1 16 0x1000\nM 2 16 0x2000\nF 3 0x2000\nF 4 0x2000\n")
-    # le LEAK est attribué au seq d'allocation (1), donc il passe avant le DOUBLE_FREE (4)
+    # the LEAK is attributed to the allocation seq (1), so it comes before the DOUBLE_FREE (4)
     assert found(analysis) == [(LEAK, 1), (DOUBLE_FREE, 4)]
     seqs = [a.seq for a in analysis.anomalies]
     assert seqs == sorted(seqs)
@@ -124,11 +124,11 @@ def test_free_of_an_address_inside_a_freed_block_is_invalid_not_double():
 
 def test_inner_free_message_mentions_the_containing_block():
     message = analyze_trace("invalid_free_inner.log").anomalies[0].message
-    assert "0x1010" in message and "0x1000" in message and "intérieur" in message
+    assert "0x1010" in message and "0x1000" in message and "inside" in message
 
 
 def test_unknown_free_message():
-    assert "jamais retournée" in analyze_trace("invalid_free.log").anomalies[0].message
+    assert "never returned" in analyze_trace("invalid_free.log").anomalies[0].message
 
 
 def test_the_block_hit_by_an_invalid_free_stays_alive_and_leaks():
@@ -152,7 +152,7 @@ def test_alignment_is_not_checked_for_null_results():
 
 
 def test_misaligned_message_gives_the_alignment():
-    assert "16 octets" in analyze_trace("misaligned.log").anomalies[0].message
+    assert "16 bytes" in analyze_trace("misaligned.log").anomalies[0].message
 
 
 # --- LEAK ------------------------------------------------------------------------
@@ -161,15 +161,15 @@ def test_leaks_list_size_and_allocation_seq():
     analysis = analyze_trace("leak.log")
     leaks = analysis.leaks
     assert [(a.seq, a.addr) for a in leaks] == [(1, 0x1000), (3, 0x1200)]
-    assert "32 octets" in leaks[0].message and "seq 1" in leaks[0].message
-    assert "64 octets" in leaks[1].message and "seq 3" in leaks[1].message
+    assert "32 bytes" in leaks[0].message and "seq 1" in leaks[0].message
+    assert "64 bytes" in leaks[1].message and "seq 3" in leaks[1].message
     assert (analysis.summary.leak_count, analysis.summary.leak_bytes) == (2, 96)
 
 
 def test_leak_after_realloc_reports_the_realloc_seq_and_the_new_size():
     analysis = make_analysis("M 1 16 0x1000\nR 2 0x1000 64 0x1000\n")
     assert found(analysis) == [(LEAK, 2)]
-    assert "64 octets" in analysis.leaks[0].message
+    assert "64 bytes" in analysis.leaks[0].message
 
 
 def test_a_failed_realloc_leaves_the_original_block_to_leak():
@@ -177,7 +177,7 @@ def test_a_failed_realloc_leaves_the_original_block_to_leak():
     assert found(analysis) == [(LEAK, 1)]
 
 
-# --- information malloc(0) / realloc(p, 0) -------------------------------------
+# --- information: malloc(0) / realloc(p, 0) -------------------------------------
 
 def test_zero_size_is_information_not_an_error():
     analysis = analyze_trace("zero_size.log")

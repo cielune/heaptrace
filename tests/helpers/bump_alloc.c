@@ -1,17 +1,17 @@
 /*
- * bump_alloc.c : mini-allocateur de test, utilisé seulement par `make test`
- * pour vérifier l'option --alloc et la garde de réentrance du traceur.
+ * bump_alloc.c: tiny test allocator, used only by `make test` to check the
+ * --alloc option and the tracer's reentrancy guard.
  *
- * Ce n'est PAS un allocateur d'étudiant. Il avance un pointeur dans une grande
- * zone statique et ne libère jamais.
+ * This is NOT a student allocator. It advances a pointer through a large
+ * static area and never frees.
  *
- * Particularité voulue : calloc et realloc appellent malloc (et free) par leur
- * nom. Quand le traceur est préchargé avant ce fichier, ces appels internes
- * retombent sur le malloc du traceur : sans garde de réentrance, un calloc
- * serait journalisé deux fois (C puis M), un realloc trois fois.
+ * Deliberate quirk: calloc and realloc call malloc (and free) by name. When
+ * the tracer is preloaded before this file, those internal calls land on the
+ * tracer's malloc: without a reentrancy guard, a calloc would be logged
+ * twice (C then M), and a realloc three times.
  *
- * Au démarrage de la bibliothèque, un message "bump_alloc: chargé" est écrit
- * sur stderr ; à la fin, le nombre d'appels reçus par chaque fonction.
+ * When the library starts, a "bump_alloc: loaded" message is written on
+ * stderr; at the end, the number of calls received by each function.
  */
 #include <stddef.h>
 #include <stdint.h>
@@ -49,7 +49,7 @@ void *calloc(size_t nmemb, size_t size)
     size_t total;
     if (__builtin_mul_overflow(nmemb, size, &total))
         return NULL;
-    void *p = malloc(total); /* appel interne, volontairement par le nom public */
+    void *p = malloc(total); /* internal call, deliberately through the public name */
     if (p != NULL)
         memset(p, 0, total);
     return p;
@@ -68,7 +68,7 @@ void *realloc(void *ptr, size_t size)
     memcpy(&old, (unsigned char *)ptr - HEADER, sizeof old);
     void *fresh = malloc(size);
     if (fresh == NULL)
-        return NULL; /* l'ancien bloc reste valide */
+        return NULL; /* the old block stays valid */
     memcpy(fresh, ptr, old < size ? old : size);
     free(ptr);
     return fresh;
@@ -106,12 +106,12 @@ static void put_count(const char *name, unsigned long v)
 
 __attribute__((constructor)) static void on_load(void)
 {
-    put("bump_alloc: chargé\n");
+    put("bump_alloc: loaded\n");
 }
 
 __attribute__((destructor)) static void on_exit_report(void)
 {
-    put("bump_alloc: appels reçus :");
+    put("bump_alloc: calls received:");
     put_count("malloc", g_calls_malloc);
     put_count("calloc", g_calls_calloc);
     put_count("realloc", g_calls_realloc);

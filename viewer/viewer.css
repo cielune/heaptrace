@@ -1,0 +1,65 @@
+/* Minimal styles: replace freely. The size-0 to size-7 classes color the
+   blocks by size (see viewer.js: bounds 16, 64, 256, 1 KiB, 4 KiB, 16 KiB, 64 KiB). */
+
+body { font-family: sans-serif; margin: 1rem; }
+h1 { margin: 0 0 .25rem; font-size: 1.3rem; }
+h2 { margin: .75rem 0 .25rem; font-size: 1rem; }
+button, select, input { font: inherit; }
+
+main { display: grid; grid-template-columns: 22rem 1fr; gap: 1rem; }
+
+.banner { background: #fff3cd; border: 1px solid #e0c36a; padding: .4rem .6rem; margin: .4rem 0; }
+
+/* Event list */
+#events { position: relative; height: 36rem; overflow-y: auto; margin: 0; padding: 0; list-style: none;
+          border: 1px solid #ccc; font-family: monospace; font-size: .85rem; }
+#events li { padding: 1px 4px; cursor: pointer; white-space: nowrap; }
+#events li:hover { background: #eef; }
+#events li.current { background: #cde; font-weight: bold; }
+#events li.error { color: #b00020; }
+#events li.leak { color: #a15c00; }
+#events li.info { color: #666; }
+#events .badge { font-size: .75rem; margin-left: .5rem; }
+
+/* Controls */
+#controls > * { margin-right: .5rem; }
+#slider { width: 100%; margin-top: .5rem; }
+
+/* Address bar: holes are the background visible between blocks */
+#bar { position: relative; height: 3rem; background: #f2f2f2; border: 1px solid #999; }
+#bar .block { position: absolute; top: 0; bottom: 0; min-width: 1px; box-sizing: border-box;
+              border-right: 1px solid rgba(0, 0, 0, .25); cursor: pointer; }
+#bar .block.selected { outline: 2px solid #000; z-index: 1; }
+#bar-axis { display: flex; justify-content: space-between; font-family: monospace; font-size: .75rem; }
+#bar-note { font-size: .8rem; color: #666; }
+#status { margin-top: .25rem; }
+
+.size-0 { background: #4575b4; }
+.size-1 { background: #74add1; }
+.size-2 { background: #abd9e9; }
+.size-3 { background: #e0f3f8; }
+.size-4 { background: #fee090; }
+.size-5 { background: #fdae61; }
+.size-6 { background: #f46d43; }
+.size-7 { background: #d73027; }
+
+#legend { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .4rem; font-size: .8rem; }
+#legend .swatch { display: inline-block; width: .9rem; height: .9rem; vertical-align: middle;
+                  border: 1px solid #666; margin-right: .25rem; }
+
+#detail { font-family: monospace; font-size: .85rem; }
+
+/* Chart */
+#chart { width: 100%; height: auto; border: 1px solid #ccc; cursor: crosshair; }
+#chart .line { fill: none; stroke: #1f5fbf; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#chart .cursor { stroke: #d73027; stroke-width: 1; }
+#chart .peak { fill: #d73027; }
+#chart text { font-size: 9px; fill: #333; }
+
+/* Anomalies */
+#anomalies { padding-left: 1.2rem; font-size: .85rem; }
+#anomalies li { cursor: pointer; margin: 2px 0; }
+#anomalies li:hover { background: #eef; }
+#anomalies li.error { color: #b00020; }
+#anomalies li.leak { color: #a15c00; }
+#anomalies li.info { color: #666; }

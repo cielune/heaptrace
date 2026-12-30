@@ -1,25 +1,25 @@
-heaptrace : rapport d'analyse
-Journal : zero_size.log (format v1, pid 308)
-Événements : 6 (M=3 C=0 R=2 F=1)
-  realloc : sur place 1, taille 0 libérant le bloc 1
+heaptrace: analysis report
+Log: zero_size.log (format v1, pid 308)
+Events: 6 (M=3 C=0 R=2 F=1)
+  realloc: in place 1, size 0 freeing the block 1
 
-Mémoire (tailles demandées, vues du programme) :
-  pic d'octets vivants : 16 octets au seq 4, dans 1 bloc
-  blocs vivants à la fin du journal : 0 (0 octet)
-  utilisation de l'étendue : moyenne 25.0 %, minimum 0.0 %
-  fragmentation externe : moyenne 0.000, maximum 0.000 (au seq 1)
+Memory (requested sizes, as seen by the program):
+  peak live bytes: 16 bytes at seq 4, in 1 block
+  live blocks at end of log: 0 (0 bytes)
+  extent utilization: mean 25.0%, minimum 0.0%
+  external fragmentation: mean 0.000, maximum 0.000 (at seq 1)
 
-Fuites : aucune
-Anomalies : aucune
-Informations : 4
-  seq 1 : INFO_ZERO_SIZE à 0x1000 : malloc(0) : comportement dépendant de l'implémentation (NULL ou pointeur unique), pas une erreur
-  seq 2 : INFO_ZERO_SIZE à 0x0 : malloc(0) : comportement dépendant de l'implémentation (NULL ou pointeur unique), pas une erreur
-  seq 3 : INFO_ZERO_SIZE à 0x1000 : realloc(p, 0) : comportement dépendant de l'implémentation (NULL ou pointeur unique), pas une erreur
-  seq 5 : INFO_ZERO_SIZE à 0x1100 : realloc(p, 0) : comportement dépendant de l'implémentation (NULL ou pointeur unique), pas une erreur
+Leaks: none
+Anomalies: none
+Information: 4
+  seq 1: INFO_ZERO_SIZE at 0x1000: malloc(0): implementation-defined behavior (NULL or unique pointer), not an error
+  seq 2: INFO_ZERO_SIZE at 0x0: malloc(0): implementation-defined behavior (NULL or unique pointer), not an error
+  seq 3: INFO_ZERO_SIZE at 0x1000: realloc(p, 0): implementation-defined behavior (NULL or unique pointer), not an error
+  seq 5: INFO_ZERO_SIZE at 0x1100: realloc(p, 0): implementation-defined behavior (NULL or unique pointer), not an error
 
-Résultat : aucune anomalie ni fuite (code de sortie 0)
+Result: no anomaly or leak (exit code 0)
 
-Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
-  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
-  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
-  du programme, pas la mémoire réellement consommée par l'allocateur.
+Limitations: the allocator's internal metadata (headers, pointers, padding) is not
+  visible to the program: it lies in the holes and is counted there. Sizes are the
+  requested ones, not the reserved ones. These metrics describe the address space
+  seen by the program, not the memory actually consumed by the allocator.

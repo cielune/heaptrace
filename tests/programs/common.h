@@ -1,12 +1,12 @@
 /*
- * common.h : utilitaires partagés par les programmes d'essai.
+ * common.h: utilities shared by the test programs.
  *
- * say() écrit sur la sortie standard avec write(2), sans stdio. Raison : le
- * premier printf vers un tube ou un fichier fait allouer un tampon par la
- * libc ; il apparaîtrait dans le journal comme un bloc de plus (voire une
- * fuite) et fausserait les résultats attendus. Les programmes n'affichent
- * jamais d'adresse, pour que leur sortie soit identique d'une exécution à
- * l'autre (ASLR) et comparable avec et sans traceur.
+ * say() writes to standard output with write(2), without stdio. Reason: the
+ * first printf to a pipe or a file makes libc allocate a buffer; it would
+ * show up in the log as one more block (or even a leak) and would skew the
+ * expected results. The programs never print an address, so that their
+ * output is identical from one run to the next (ASLR) and comparable with
+ * and without the tracer.
  */
 #ifndef HEAPTRACE_TEST_COMMON_H
 #define HEAPTRACE_TEST_COMMON_H

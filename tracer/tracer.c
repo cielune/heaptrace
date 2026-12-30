@@ -1,23 +1,23 @@
 /*
- * tracer.c : les quatre fonctions interceptées (malloc, calloc, realloc, free).
+ * tracer.c: the four intercepted functions (malloc, calloc, realloc, free).
  *
- * Pour chaque appel du programme :
- *   1. on numérote l'appel (seq) à l'entrée ;
- *   2. on appelle la vraie fonction (l'allocateur testé) ;
- *   3. on écrit une ligne dans le journal ;
- *   4. on rend exactement la valeur de la vraie fonction, errno compris.
+ * For each call made by the program:
+ *   1. the call is numbered (seq) on entry;
+ *   2. the real function (the allocator under test) is called;
+ *   3. a line is written to the log;
+ *   4. exactly the real function's value is returned, errno included.
  *
- * Trois cas particuliers, traités avant tout le reste :
- *   - amorçage : dlsym est en train de résoudre les vraies fonctions et
- *     demande de la mémoire -> réserve statique, rien n'est journalisé ;
- *   - réentrance : une allocation survient pendant qu'on est déjà dans une
- *     interception (typiquement l'allocateur testé qui appelle malloc, qui
- *     tombe sur notre malloc) -> transmise telle quelle, non journalisée ;
- *   - pointeur de la réserve d'amorçage passé à free/realloc.
+ * Three special cases, handled before anything else:
+ *   - bootstrap: dlsym is resolving the real functions and asks for memory
+ *     -> static pool, nothing is logged;
+ *   - reentrancy: an allocation happens while we are already inside an
+ *     interception (typically the allocator under test calling malloc, which
+ *     lands on our malloc) -> passed through as is, not logged;
+ *   - bootstrap pool pointer passed to free/realloc.
  *
- * Programmes mono-thread uniquement (voir les exigences) : le compteur de
- * séquence est atomique et la garde est locale au thread, mais la résolution
- * paresseuse et l'ouverture du journal ne sont pas protégées.
+ * Single-threaded programs only (see the requirements): the sequence counter
+ * is atomic and the guard is thread-local, but lazy resolution and opening
+ * the log are not protected.
  */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -33,8 +33,8 @@
 #define EXPORT __attribute__((visibility("default")))
 #define UNLIKELY(x) __builtin_expect(!!(x), 0)
 
-/* Garde de réentrance (tâche 3.5). Modèle de TLS "initial-exec" : l'accès ne
- * passe pas par __tls_get_addr, qui pourrait lui-même allouer. */
+/* Reentrancy guard (task 3.5). "initial-exec" TLS model: access does not go
+ * through __tls_get_addr, which could itself allocate. */
 static __thread int g_in_hook __attribute__((tls_model("initial-exec")));
 
 static uint64_t g_seq;
@@ -44,9 +44,9 @@ static inline uint64_t next_seq(void)
     return __atomic_add_fetch(&g_seq, 1, __ATOMIC_RELAXED);
 }
 
-/* Vérifie que les vraies fonctions sont connues, et les résout au besoin.
- * Renvoie 1 si on est en pleine résolution : l'appelant doit alors utiliser la
- * réserve d'amorçage (tâches 3.3 et 3.4). */
+/* Checks that the real functions are known, and resolves them if needed.
+ * Returns 1 if resolution is in progress: the caller must then use the
+ * bootstrap pool (tasks 3.3 and 3.4). */
 static inline int in_bootstrap(void)
 {
     if (UNLIKELY(!ht_resolved)) {
@@ -57,8 +57,15 @@ static inline int in_bootstrap(void)
     return 0;
 }
 
+/* On load: opens the log and writes the header, even if the program never
+ * allocates. Nothing here allocates (see logfmt.c). */
+__attribute__((constructor)) static void ht_on_load(void)
+{
+    ht_log_init();
+}
+
 /* ------------------------------------------------------------------ */
-/* malloc, calloc (tâches 3.6 et 3.7)                                  */
+/* malloc, calloc (tasks 3.6 and 3.7)                                  */
 /* ------------------------------------------------------------------ */
 
 EXPORT void *malloc(size_t size)
@@ -71,8 +78,8 @@ EXPORT void *malloc(size_t size)
     g_in_hook = 1;
     uint64_t seq = next_seq();
     void *ret = ht_real_malloc(size);
-    int saved_errno = errno; /* tâche 3.8 : errno de la vraie fonction */
-    ht_log_malloc(seq, size, ret); /* ret == NULL : échec journalisé tel quel */
+    int saved_errno = errno; /* task 3.8: errno of the real function */
+    ht_log_malloc(seq, size, ret); /* ret == NULL: failure logged as is */
     g_in_hook = 0;
     errno = saved_errno;
     return ret;
@@ -99,17 +106,17 @@ EXPORT void *calloc(size_t nmemb, size_t size)
 /* realloc                                                             */
 /* ------------------------------------------------------------------ */
 
-/* realloc d'un pointeur de la réserve d'amorçage, après la résolution. Un tel
- * bloc ne vient pas de l'allocateur testé : on en crée un nouveau chez lui et
- * on copie. Le journal le présente comme une allocation neuve
- * (ancien pointeur nul), puisque l'ancien bloc n'a jamais été journalisé. */
+/* realloc of a bootstrap pool pointer, after resolution. Such a block does
+ * not come from the allocator under test: a new one is created there and the
+ * data is copied. The log presents it as a fresh allocation (old pointer
+ * null), since the old block was never logged. */
 static void *realloc_from_boot(void *old, size_t size)
 {
     int logged = !g_in_hook;
     uint64_t seq = 0;
 
     if (size == 0)
-        return NULL; /* la réserve ne se libère pas */
+        return NULL; /* the pool is never freed */
 
     if (logged) {
         g_in_hook = 1;
@@ -155,9 +162,9 @@ EXPORT void *realloc(void *ptr, size_t size)
 EXPORT void free(void *ptr)
 {
     if (UNLIKELY(in_bootstrap()))
-        return; /* la réserve ne se libère pas ; rien à faire */
+        return; /* the pool is never freed; nothing to do */
     if (UNLIKELY(ht_is_boot_ptr(ptr)))
-        return; /* idem, et jamais journalisé */
+        return; /* same, and never logged */
     if (g_in_hook) {
         ht_real_free(ptr);
         return;
@@ -167,12 +174,12 @@ EXPORT void free(void *ptr)
     int entry_errno = errno;
     uint64_t seq = next_seq();
 
-    /* free n'a pas de valeur de retour à noter : on journalise AVANT l'appel.
-     * Ainsi un free fautif qui fait planter l'allocateur testé (double free
-     * détecté par glibc, par exemple) reste visible dans le journal. */
+    /* free has no return value to record: log BEFORE the call. That way a
+     * faulty free that crashes the allocator under test (a double free
+     * detected by glibc, for example) remains visible in the log. */
     ht_log_free(seq, ptr);
 
-    errno = entry_errno; /* la vraie free voit le même errno qu'en l'absence de traceur */
+    errno = entry_errno; /* the real free sees the same errno as it would without the tracer */
     ht_real_free(ptr);
     int saved_errno = errno;
     g_in_hook = 0;

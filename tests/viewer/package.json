@@ -1,0 +1,7 @@
+{
+  "name": "heaptrace-viewer-checks",
+  "private": true,
+  "description": "Automated browser checks of the visualization pages (optional, not part of make test)",
+  "scripts": { "check": "node check_page.js" },
+  "devDependencies": { "puppeteer-core": "^26.3.0" }
+}

@@ -1,10 +1,10 @@
-"""heaptrace_analyze : analyseur de journaux heaptrace.
+"""heaptrace_analyze : heaptrace log analyzer.
 
-Rejoue un journal produit par le traceur C, reconstruit l'état du tas, détecte
-les anomalies et calcule des métriques. Aucune dépendance externe.
+Replays a log produced by the C tracer, rebuilds the heap state, detects
+anomalies and computes metrics. No external dependencies.
 """
 
 __version__ = "0.2.0"
 
-# Version du format de journal que cet analyseur sait lire ("# heaptrace v1 ...").
+# Log format version this analyzer can read ("# heaptrace v1 ...").
 LOG_FORMAT_VERSION = 1

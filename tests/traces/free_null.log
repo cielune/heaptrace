@@ -1,5 +1,5 @@
 # heaptrace v1 pid=313
-# free(NULL) n'est pas une erreur. Attendu : 0 anomalie, 0 fuite.
+# free(NULL) is not an error. Expected: 0 anomalies, 0 leaks.
 F 1 0x0
 M 2 16 0x1000
 F 3 0x0

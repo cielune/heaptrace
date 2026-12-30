@@ -1,26 +1,26 @@
-"""Lecture du journal produit par le traceur.
+"""Reading of the log produced by the tracer.
 
-Format (voir le document de conception) :
+Format (see the design document):
 
     # heaptrace v1 pid=12345
-    M <seq> <taille> <ptr>               malloc(taille) a retourné ptr
-    C <seq> <nmemb> <taille> <ptr>       calloc(nmemb, taille) a retourné ptr
-    R <seq> <ancien_ptr> <taille> <ptr>  realloc(ancien_ptr, taille) a retourné ptr
+    M <seq> <size> <ptr>                malloc(size) returned ptr
+    C <seq> <nmemb> <size> <ptr>        calloc(nmemb, size) returned ptr
+    R <seq> <old_ptr> <size> <ptr>      realloc(old_ptr, size) returned ptr
     F <seq> <ptr>                        free(ptr)
 
-Règles de lecture :
-  - la première ligne doit être l'en-tête, et la version doit être 1 (sinon
-    LogFormatError, même sans --strict : on ne sait pas lire la suite) ;
-  - un fichier de 0 octet est un journal vide, sans erreur ;
-  - les lignes vides et les lignes commençant par '#' après l'en-tête sont
-    ignorées (commentaires, utiles dans les journaux écrits à la main) ;
-  - une ligne mal formée donne un avertissement avec son numéro et est
-    ignorée ; avec strict=True, elle lève LogFormatError ;
-  - une dernière ligne sans saut de ligne est considérée comme tronquée (le
-    traceur termine toujours ses lignes) : avertissement, ligne ignorée, même
-    avec strict=True (un programme tué en plein écriture est un cas normal) ;
-  - un seq qui ne croît pas strictement donne un avertissement (erreur avec
-    strict=True) ; l'événement est conservé, dans l'ordre du fichier.
+Reading rules:
+  - the first line must be the header, and the version must be 1 (otherwise
+    LogFormatError, even without --strict: the rest cannot be read);
+  - a 0-byte file is an empty log, without error;
+  - empty lines and lines starting with '#' after the header are
+    ignored (comments, useful in hand-written logs);
+  - a malformed line gives a warning with its number and is
+    ignored; with strict=True, it raises LogFormatError;
+  - a last line without a newline is considered truncated (the
+    tracer always terminates its lines): warning, line ignored, even
+    with strict=True (a program killed in the middle of a write is a normal case);
+  - a seq that does not strictly increase gives a warning (error with
+    strict=True); the event is kept, in file order.
 """
 from __future__ import annotations
 
@@ -34,12 +34,12 @@ _U64_MAX = (1 << 64) - 1
 _HEADER_RE = re.compile(r"^# heaptrace v(\d+)(?: pid=(\d+))?$")
 _PTR_RE = re.compile(r"^0x[0-9a-fA-F]{1,16}$")
 
-# Nombre de champs de chaque type de ligne, type compris.
+# Number of fields of each line type, type included.
 _FIELD_COUNT = {"M": 4, "C": 5, "R": 5, "F": 3}
 
 
 class LogFormatError(Exception):
-    """Journal illisible (en-tête invalide, version inconnue, ligne mal formée en mode strict)."""
+    """Unreadable log (invalid header, unknown version, malformed line in strict mode)."""
 
     def __init__(self, message: str, line_no: Optional[int] = None):
         super().__init__(message)
@@ -49,7 +49,7 @@ class LogFormatError(Exception):
     def __str__(self) -> str:
         if self.line_no is None:
             return self.message
-        return f"ligne {self.line_no} : {self.message}"
+        return f"line {self.line_no}: {self.message}"
 
 
 @dataclass(frozen=True)
@@ -64,19 +64,19 @@ class LogWarning:
     message: str
 
     def __str__(self) -> str:
-        return f"ligne {self.line_no} : {self.message}"
+        return f"line {self.line_no}: {self.message}"
 
 
 @dataclass
 class Event:
-    """Un appel d'allocation. Les champs inutilisés par un type valent None.
+    """An allocation call. Fields unused by a type are None.
 
-    kind    'M', 'C', 'R' ou 'F'
-    seq     numéro de séquence
-    ptr     adresse retournée (M, C, R) ou libérée (F) ; 0 représente NULL
-    size    taille demandée (M, R) ou taille d'un élément (C)
-    nmemb   nombre d'éléments (C)
-    old_ptr ancien pointeur (R)
+    kind    'M', 'C', 'R' or 'F'
+    seq     sequence number
+    ptr     returned (M, C, R) or freed (F) address; 0 represents NULL
+    size    requested size (M, R) or size of one element (C)
+    nmemb   number of elements (C)
+    old_ptr old pointer (R)
     """
 
     kind: str
@@ -89,7 +89,7 @@ class Event:
 
     @property
     def alloc_size(self) -> Optional[int]:
-        """Octets demandés par l'appel (nmemb * taille pour calloc), None pour free."""
+        """Bytes requested by the call (nmemb * size for calloc), None for free."""
         if self.kind == "C":
             return self.nmemb * self.size
         return self.size
@@ -104,43 +104,43 @@ class ParseResult:
 
 def _uint(token: str, name: str) -> int:
     if not (token.isascii() and token.isdigit()):
-        raise ValueError(f"{name} invalide : {token!r} (entier décimal attendu)")
+        raise ValueError(f"invalid {name}: {token!r} (decimal integer expected)")
     value = int(token)
     if value > _U64_MAX:
-        raise ValueError(f"{name} hors limites : {token}")
+        raise ValueError(f"{name} out of range: {token}")
     return value
 
 
 def _ptr(token: str) -> int:
     if not _PTR_RE.match(token):
-        raise ValueError(f"adresse invalide : {token!r} (attendu 0x suivi de chiffres hexadécimaux)")
+        raise ValueError(f"invalid address: {token!r} (expected 0x followed by hexadecimal digits)")
     return int(token, 16)
 
 
 def parse_line(line: str, line_no: int = 0) -> Event:
-    """Analyse une ligne d'événement. Lève ValueError (message en français) si elle est mal formée."""
+    """Parses an event line. Raises ValueError if it is malformed."""
     parts = line.split()
     if not parts:
-        raise ValueError("ligne vide")
+        raise ValueError("empty line")
     kind = parts[0]
     count = _FIELD_COUNT.get(kind)
     if count is None:
-        raise ValueError(f"type d'événement inconnu : {kind!r} (attendu M, C, R ou F)")
+        raise ValueError(f"unknown event type: {kind!r} (expected M, C, R or F)")
     if len(parts) != count:
         raise ValueError(
-            f"{kind} attend {count - 1} champ(s) après le type, {len(parts) - 1} trouvé(s)"
+            f"{kind} expects {count - 1} field(s) after the type, {len(parts) - 1} found"
         )
 
     seq = _uint(parts[1], "seq")
     if kind == "M":
-        return Event("M", seq, ptr=_ptr(parts[3]), size=_uint(parts[2], "taille"), line_no=line_no)
+        return Event("M", seq, ptr=_ptr(parts[3]), size=_uint(parts[2], "size"), line_no=line_no)
     if kind == "C":
         return Event(
             "C",
             seq,
             ptr=_ptr(parts[4]),
             nmemb=_uint(parts[2], "nmemb"),
-            size=_uint(parts[3], "taille"),
+            size=_uint(parts[3], "size"),
             line_no=line_no,
         )
     if kind == "R":
@@ -149,14 +149,14 @@ def parse_line(line: str, line_no: int = 0) -> Event:
             seq,
             ptr=_ptr(parts[4]),
             old_ptr=_ptr(parts[2]),
-            size=_uint(parts[3], "taille"),
+            size=_uint(parts[3], "size"),
             line_no=line_no,
         )
     return Event("F", seq, ptr=_ptr(parts[2]), line_no=line_no)
 
 
 def parse_lines(lines: Iterable[str], strict: bool = False) -> ParseResult:
-    """Analyse un journal donné ligne par ligne (les lignes gardent leur '\\n')."""
+    """Parses a log given line by line (lines keep their '\\n')."""
     header: Optional[Header] = None
     events: List[Event] = []
     warnings: List[LogWarning] = []
@@ -166,10 +166,10 @@ def parse_lines(lines: Iterable[str], strict: bool = False) -> ParseResult:
         text = raw.rstrip("\r\n")
 
         if not raw.endswith("\n"):
-            # Seule la dernière ligne peut ne pas se terminer par un saut de ligne.
+            # Only the last line may lack a terminating newline.
             if text.strip():
                 warnings.append(
-                    LogWarning(line_no, "dernière ligne tronquée (sans saut de ligne), ignorée")
+                    LogWarning(line_no, "last line truncated (no newline), ignored")
                 )
             continue
 
@@ -179,14 +179,14 @@ def parse_lines(lines: Iterable[str], strict: bool = False) -> ParseResult:
             match = _HEADER_RE.match(stripped)
             if not match:
                 raise LogFormatError(
-                    "en-tête absent ou invalide (attendu '# heaptrace v1 pid=<n>' en première ligne)",
+                    "missing or invalid header (expected '# heaptrace v1 pid=<n>' on the first line)",
                     1,
                 )
             version = int(match.group(1))
             if version != LOG_FORMAT_VERSION:
                 raise LogFormatError(
-                    f"version de format non prise en charge : v{version} "
-                    f"(cet analyseur lit la v{LOG_FORMAT_VERSION})",
+                    f"unsupported format version: v{version} "
+                    f"(this analyzer reads v{LOG_FORMAT_VERSION})",
                     1,
                 )
             pid = int(match.group(2)) if match.group(2) is not None else None
@@ -201,11 +201,11 @@ def parse_lines(lines: Iterable[str], strict: bool = False) -> ParseResult:
         except ValueError as exc:
             if strict:
                 raise LogFormatError(str(exc), line_no) from None
-            warnings.append(LogWarning(line_no, f"ligne mal formée ignorée : {exc}"))
+            warnings.append(LogWarning(line_no, f"malformed line ignored: {exc}"))
             continue
 
         if last_seq is not None and event.seq <= last_seq:
-            message = f"seq {event.seq} non croissant (précédent : {last_seq})"
+            message = f"seq {event.seq} not increasing (previous: {last_seq})"
             if strict:
                 raise LogFormatError(message, line_no)
             warnings.append(LogWarning(line_no, message))
@@ -216,11 +216,11 @@ def parse_lines(lines: Iterable[str], strict: bool = False) -> ParseResult:
 
 
 def parse_text(text: str, strict: bool = False) -> ParseResult:
-    """Analyse un journal contenu dans une chaîne (pratique pour les tests)."""
+    """Parses a log contained in a string (handy for tests)."""
     return parse_lines(text.splitlines(keepends=True), strict=strict)
 
 
 def parse_file(path: str, strict: bool = False) -> ParseResult:
-    """Analyse un fichier journal. Lève OSError si le fichier est illisible."""
+    """Parses a log file. Raises OSError if the file is unreadable."""
     with open(path, "r", encoding="utf-8", errors="replace") as handle:
         return parse_lines(handle, strict=strict)

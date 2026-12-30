@@ -1,13 +1,12 @@
 /*
- * many_small.c : programme sain, nombreux petits blocs.
+ * many_small.c: healthy program, many small blocks.
  *
- * Alloue 1000 blocs de 8 à 39 octets, les remplit, vérifie leur contenu, puis
- * les libère dans l'ordre d'allocation.
+ * Allocates 1000 blocks of 8 to 39 bytes, fills them, checks their content,
+ * then frees them in allocation order.
  *
- * Événements attendus dans le journal : M=1000 F=1000 (2000 lignes).
- * Résultat attendu de l'analyse : 0 anomalie, 0 fuite, pic à 1000 blocs
- * vivants.
- * Code de sortie du programme : 0.
+ * Expected events in the log: M=1000 F=1000 (2000 lines).
+ * Expected analysis result: 0 anomalies, 0 leaks, peak of 1000 live blocks.
+ * Program exit code: 0.
  */
 #include "common.h"
 
@@ -17,7 +16,7 @@
 
 int main(void)
 {
-    static unsigned char *blocks[N]; /* static : pas dans la pile, pas d'allocation */
+    static unsigned char *blocks[N]; /* static: not on the stack, no allocation */
     int bad = 0;
 
     for (int i = 0; i < N; i++) {
@@ -38,6 +37,6 @@ int main(void)
     for (int i = 0; i < N; i++)
         free(blocks[i]);
 
-    say("many_small: %d blocs, %d octets corrompus\n", N, bad);
+    say("many_small: %d blocks, %d corrupted bytes\n", N, bad);
     return bad ? 1 : 0;
 }

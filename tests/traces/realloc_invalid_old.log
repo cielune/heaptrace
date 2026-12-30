@@ -1,5 +1,5 @@
 # heaptrace v1 pid=311
-# Attendu : 1 INVALID_FREE au seq 1 (realloc d'une adresse jamais retournée). Le résultat 0x1000 est
-# traité comme un nouveau bloc, libéré normalement ensuite : pas de fuite.
+# Expected: 1 INVALID_FREE at seq 1 (realloc of an address never returned). The result 0x1000 is
+# handled as a new block, freed normally afterwards: no leak.
 R 1 0x7000 64 0x1000
 F 2 0x1000

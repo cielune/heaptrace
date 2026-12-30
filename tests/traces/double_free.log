@@ -1,5 +1,5 @@
 # heaptrace v1 pid=300
-# Attendu : 1 DOUBLE_FREE au seq 3, rien d'autre.
+# Expected: 1 DOUBLE_FREE at seq 3, nothing else.
 M 1 48 0x1000
 F 2 0x1000
 F 3 0x1000

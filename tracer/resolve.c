@@ -1,10 +1,10 @@
 /*
- * resolve.c : résolution paresseuse par dlsym(RTLD_NEXT) et amorçage.
+ * resolve.c: lazy resolution through dlsym(RTLD_NEXT), and bootstrap.
  *
- * Mécanisme central du projet : le traceur est préchargé avant l'allocateur
- * testé. dlsym(RTLD_NEXT, "malloc") cherche la définition de "malloc" dans les
- * bibliothèques situées après le traceur dans l'ordre de recherche, c'est-à-
- * dire l'allocateur testé (ou glibc s'il n'y en a pas d'autre).
+ * Core mechanism of the project: the tracer is preloaded before the allocator
+ * under test. dlsym(RTLD_NEXT, "malloc") looks for the definition of "malloc"
+ * in the libraries located after the tracer in the search order, that is,
+ * the allocator under test (or glibc if there is no other).
  */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -29,12 +29,12 @@ int ht_resolved;
 int ht_resolving;
 
 /* ------------------------------------------------------------------ */
-/* Réserve d'amorçage (tâche 3.4)                                      */
+/* Bootstrap pool (task 3.4)                                          */
 /* ------------------------------------------------------------------ */
 
-/* Allocateur linéaire : on ne libère jamais. La réserve est en zone .bss, donc
- * déjà remplie de zéros (ce que calloc exige). Chaque bloc est précédé d'un
- * en-tête de 16 octets qui garde sa taille, pour que realloc puisse copier. */
+/* Linear allocator: nothing is ever freed. The pool is in .bss, so it is
+ * already zero-filled (which calloc requires). Each block is preceded by a
+ * 16-byte header that keeps its size, so that realloc can copy. */
 #define BOOT_ARENA_SIZE (64 * 1024)
 #define BOOT_HEADER 16
 #define BOOT_ALIGN 16
@@ -44,8 +44,12 @@ static size_t g_boot_used;
 
 int ht_is_boot_ptr(const void *ptr)
 {
-    const unsigned char *p = ptr;
-    return p >= g_boot_arena && p < g_boot_arena + BOOT_ARENA_SIZE;
+    /* Compare as integers: comparing pointers to different objects is
+     * undefined in C. */
+    uintptr_t p = (uintptr_t)ptr;
+    uintptr_t first = (uintptr_t)g_boot_arena;
+
+    return p >= first && p < first + BOOT_ARENA_SIZE;
 }
 
 size_t ht_boot_size(const void *ptr)
@@ -59,7 +63,7 @@ void *ht_boot_malloc(size_t size)
 {
     size_t rounded;
 
-    if (size > BOOT_ARENA_SIZE) { /* évite le dépassement dans l'arrondi */
+    if (size > BOOT_ARENA_SIZE) { /* avoids overflow in the rounding */
         errno = ENOMEM;
         return NULL;
     }
@@ -83,7 +87,7 @@ void *ht_boot_calloc(size_t nmemb, size_t size)
         errno = ENOMEM;
         return NULL;
     }
-    return ht_boot_malloc(total); /* déjà à zéro */
+    return ht_boot_malloc(total); /* already zeroed */
 }
 
 void *ht_boot_realloc(void *ptr, size_t size)
@@ -93,7 +97,7 @@ void *ht_boot_realloc(void *ptr, size_t size)
     if (ptr == NULL)
         return ht_boot_malloc(size);
     if (!ht_is_boot_ptr(ptr)) {
-        /* Ne devrait pas arriver : on ne connaît pas la taille de ce bloc. */
+        /* Should not happen: the size of this block is unknown. */
         errno = ENOMEM;
         return NULL;
     }
@@ -106,7 +110,7 @@ void *ht_boot_realloc(void *ptr, size_t size)
 }
 
 /* ------------------------------------------------------------------ */
-/* Résolution (tâches 3.3 et 3.4)                                      */
+/* Resolution (tasks 3.3 and 3.4)                                     */
 /* ------------------------------------------------------------------ */
 
 static void *resolve_symbol(const char *name)
@@ -116,20 +120,20 @@ static void *resolve_symbol(const char *name)
     if (sym == NULL) {
         const char *why = dlerror();
 
-        ht_err("heaptrace: impossible de résoudre '");
+        ht_err("heaptrace: cannot resolve '");
         ht_err(name);
-        ht_err("' avec dlsym(RTLD_NEXT) : ");
-        ht_err(why != NULL ? why : "raison inconnue");
-        ht_err("\nheaptrace: vérifiez la bibliothèque donnée à --alloc ; arrêt du programme\n");
+        ht_err("' with dlsym(RTLD_NEXT): ");
+        ht_err(why != NULL ? why : "unknown reason");
+        ht_err("\nheaptrace: check the library given to --alloc; stopping the program\n");
         _exit(127);
     }
     return sym;
 }
 
 #ifdef HEAPTRACE_TEST_BOOTSTRAP
-/* Variante de test (make test) : simule un dlsym qui alloue, en appelant les
- * quatre fonctions pendant la fenêtre d'amorçage, puis en les utilisant une
- * fois la résolution terminée. */
+/* Test variant (make test): simulates a dlsym that allocates, by calling the
+ * four functions during the bootstrap window, then using them again once
+ * resolution is done. */
 static void *volatile g_test_a;
 static void *volatile g_test_b;
 #endif
@@ -144,13 +148,13 @@ void ht_resolve_all(void)
     g_test_a = malloc(10);
     g_test_b = calloc(3, 4);
     g_test_b = realloc(g_test_b, 100);
-    free(g_test_a); /* ignoré : la vraie free n'est pas encore connue */
+    free(g_test_a); /* ignored: the real free is not known yet */
 #endif
 
 #ifdef HEAPTRACE_TEST_MISSING_SYMBOL
-    /* Variante de test : un symbole introuvable doit arrêter le programme
-     * avec un message explicite (exigence 2.4). */
-    ht_real_malloc = (ht_malloc_fn)resolve_symbol("heaptrace_symbole_inexistant");
+    /* Test variant: a missing symbol must stop the program with an
+     * explicit message (requirement 2.4). */
+    ht_real_malloc = (ht_malloc_fn)resolve_symbol("heaptrace_nonexistent_symbol");
 #else
     ht_real_malloc = (ht_malloc_fn)resolve_symbol("malloc");
 #endif
@@ -162,9 +166,9 @@ void ht_resolve_all(void)
     ht_resolved = 1;
 
 #ifdef HEAPTRACE_TEST_BOOTSTRAP
-    free(g_test_a);                    /* pointeur de la réserve : ignoré, non journalisé */
-    g_test_b = realloc(g_test_b, 200); /* migré vers l'allocateur testé, journalisé "R 0x0" */
-    free(g_test_b);                    /* journalisé normalement */
+    free(g_test_a);                    /* pool pointer: ignored, not logged */
+    g_test_b = realloc(g_test_b, 200); /* migrated to the allocator under test, logged as "R 0x0" */
+    free(g_test_b);                    /* logged normally */
 #endif
 
     errno = saved_errno;

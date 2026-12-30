@@ -1,5 +1,5 @@
 # heaptrace v1 pid=304
-# Attendu : 2 OVERLAP : au seq 2 (recouvre le bloc précédent 0x1000) et au seq 4 (recouvre le bloc suivant 0x2000).
+# Expected: 2 OVERLAP: at seq 2 (overlaps the previous block 0x1000) and at seq 4 (overlaps the next block 0x2000).
 M 1 64 0x1000
 M 2 64 0x1020
 M 3 64 0x2000

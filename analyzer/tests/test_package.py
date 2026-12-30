@@ -1,4 +1,4 @@
-"""Test de fumée : le paquet s'importe et ses modules existent (jour 1)."""
+"""Smoke test: the package imports and its modules exist (day 1)."""
 import importlib
 
 import pytest

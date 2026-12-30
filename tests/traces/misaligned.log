@@ -1,6 +1,6 @@
 # heaptrace v1 pid=307
-# Avec --align 16 (défaut) : 2 MISALIGNED (seq 1 : 0x1008, seq 3 : 0x2004, après un déplacement par realloc).
-# Avec --align 8 : 1 seul (seq 3). Avec --align 4 : aucun.
+# With --align 16 (default): 2 MISALIGNED (seq 1: 0x1008, seq 3: 0x2004, after a move by realloc).
+# With --align 8: only 1 (seq 3). With --align 4: none.
 M 1 32 0x1008
 C 2 4 8 0x1100
 R 3 0x1100 64 0x2004

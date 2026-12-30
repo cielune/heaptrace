@@ -1,4 +1,4 @@
-"""Outils partagés par les tests de l'analyseur."""
+"""Helpers shared by the analyzer tests."""
 from pathlib import Path
 
 import pytest
@@ -14,7 +14,7 @@ HEADER = "# heaptrace v1 pid=1\n"
 
 
 def make_analysis(body: str, align: int = 16, header: bool = True):
-    """Analyse un journal écrit directement dans le test (l'en-tête est ajouté)."""
+    """Analyzes a log written directly in the test (the header is added)."""
     text = (HEADER if header else "") + body
     return analyze(parse_text(text), align=align)
 
@@ -25,5 +25,5 @@ def run():
 
 
 def found(analysis):
-    """Anomalies sous forme de couples (type, seq), pour comparer facilement."""
+    """Anomalies as (type, seq) pairs, for easy comparison."""
     return [(a.type, a.seq) for a in analysis.anomalies]

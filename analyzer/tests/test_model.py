@@ -1,4 +1,4 @@
-"""Tâche 6 : modèle du tas (blocs vivants, historique, realloc, réutilisation d'adresse)."""
+"""Task 6: heap model (live blocks, history, realloc, address reuse)."""
 from heaptrace_analyze.invariants import DOUBLE_FREE, INFO_ZERO_SIZE, INVALID_FREE
 from heaptrace_analyze.model import Heap
 from heaptrace_analyze.parser import parse_text
@@ -23,7 +23,7 @@ def test_malloc_and_calloc_create_live_blocks():
     heap = replay("M 1 100 0x1000\nC 2 10 8 0x2000\n")
     assert [(b.addr, b.size, b.alloc_seq, b.kind) for b in heap.live] == [
         (0x1000, 100, 1, "M"),
-        (0x2000, 80, 2, "C"),  # calloc : nmemb * taille
+        (0x2000, 80, 2, "C"),  # calloc: nmemb * size
     ]
     assert heap.live_bytes == 180 and heap.live_count == 2
 
@@ -57,14 +57,14 @@ def test_free_only_removes_the_matching_block():
     assert heap.live_bytes == 32
 
 
-# --- adresse réutilisée -----------------------------------------------------
+# --- reused address -----------------------------------------------------
 
 def test_reused_address_is_a_new_unrelated_block():
     heap = replay("M 1 64 0x1000\nF 2 0x1000\nM 3 32 0x1000\n")
     first, second = heap.blocks
     assert (first.alloc_seq, first.free_seq) == (1, 2)
     assert (second.alloc_seq, second.free_seq, second.size) == (3, None, 32)
-    assert second.resize_of is None  # aucun lien avec l'ancien bloc
+    assert second.resize_of is None  # no link with the old block
     assert heap.anomalies == []
 
 
@@ -77,16 +77,16 @@ def test_reallocating_an_address_removes_it_from_the_recently_freed_dictionary()
     heap = replay("M 1 64 0x1000\nF 2 0x1000\n")
     assert heap._freed == {0x1000: 2}
     heap.apply(parse_text("# heaptrace v1 pid=1\nM 3 64 0x1000\n").events[0])
-    assert heap._freed == {}  # dictionnaire décrit dans le document de conception
+    assert heap._freed == {}  # dictionary described in the design document
 
 
 def test_real_double_free_after_reuse_is_still_detected():
     analysis = make_analysis("M 1 64 0x1000\nF 2 0x1000\nM 3 64 0x1000\nF 4 0x1000\nF 5 0x1000\n")
     assert found(analysis) == [(DOUBLE_FREE, 5)]
-    assert "seq 4" in analysis.anomalies[0].message  # dernière libération
+    assert "seq 4" in analysis.anomalies[0].message  # last free
 
 
-# --- realloc : les cinq cas de la conception -------------------------------
+# --- realloc: the five cases of the design -------------------------------
 
 def test_realloc_with_null_old_pointer_is_a_malloc():
     heap = replay("R 1 0x0 64 0x1000\n")
@@ -100,7 +100,7 @@ def test_realloc_size_zero_returning_null_frees_the_old_block():
     assert heap.live == [] and heap.blocks[0].free_seq == 2
     assert heap.stats.realloc_as_free == 1
     assert [a.type for a in heap.anomalies] == [INFO_ZERO_SIZE]
-    # l'adresse est désormais « récemment libérée » : un free de plus est un double free
+    # the address is now "recently freed": one more free is a double free
     heap.apply(parse_text("# heaptrace v1 pid=1\nF 3 0x1000\n").events[0])
     assert heap.anomalies[-1].type == DOUBLE_FREE
 
@@ -117,7 +117,7 @@ def test_realloc_failure_keeps_the_old_block_alive():
     assert len(heap.blocks) == 1
     assert heap.stats.realloc_failed == 1 and heap.stats.failed_allocs == 1
     assert heap.anomalies == []
-    # l'ancien bloc est toujours libérable
+    # the old block can still be freed
     heap.apply(parse_text("# heaptrace v1 pid=1\nF 3 0x1000\n").events[0])
     assert heap.anomalies == [] and heap.live == []
 
@@ -130,7 +130,7 @@ def test_realloc_in_place_closes_the_old_block_and_opens_a_new_one():
     assert (new.resize, new.resize_of, new.kind) == ("in_place", old.id, "R")
     assert heap.live_bytes == 128 and heap.stats.realloc_in_place == 1
     assert heap.anomalies == []
-    # un realloc sur place ne « libère » pas l'adresse : un free ensuite est normal
+    # an in-place realloc does not "free" the address: a later free is normal
     heap.apply(parse_text("# heaptrace v1 pid=1\nF 3 0x1000\n").events[0])
     assert heap.anomalies == []
 
@@ -167,11 +167,11 @@ def test_realloc_of_unknown_pointer_that_fails_changes_nothing_else():
     assert analysis.blocks == []
 
 
-# --- pic ---------------------------------------------------------------------
+# --- peak ---------------------------------------------------------------------
 
 def test_peak_is_the_first_time_the_maximum_is_reached():
     heap = replay("M 1 100 0x1000\nM 2 100 0x2000\nF 3 0x1000\nM 4 100 0x3000\nF 5 0x2000\n")
-    assert (heap.peak_bytes, heap.peak_seq, heap.peak_blocks) == (200, 2, 2)  # pas le seq 4 : même valeur
+    assert (heap.peak_bytes, heap.peak_seq, heap.peak_blocks) == (200, 2, 2)  # not seq 4: same value
 
 
 def test_peak_of_an_empty_heap():

@@ -1,5 +1,5 @@
 # heaptrace v1 pid=303
-# Attendu : 2 LEAK : 32 octets alloués au seq 1, 64 octets alloués au seq 3. Pic 224 octets au seq 3.
+# Expected: 2 LEAK: 32 bytes allocated at seq 1, 64 bytes allocated at seq 3. Peak 224 bytes at seq 3.
 M 1 32 0x1000
 M 2 128 0x1100
 M 3 64 0x1200

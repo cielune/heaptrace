@@ -1,23 +1,23 @@
-heaptrace : rapport d'analyse
-Journal : realloc_cases.log (format v1, pid 309)
-Événements : 8 (M=1 C=0 R=6 F=1)
-  realloc : sur place 1, déplacés 1, ancien pointeur nul 2, taille 0 libérant le bloc 1, échoués (bloc conservé) 1
-  allocations échouées (adresse nulle) : 2
+heaptrace: analysis report
+Log: realloc_cases.log (format v1, pid 309)
+Events: 8 (M=1 C=0 R=6 F=1)
+  realloc: in place 1, moved 1, null old pointer 2, size 0 freeing the block 1, failed (block kept) 1
+  failed allocations (null address): 2
 
-Mémoire (tailles demandées, vues du programme) :
-  pic d'octets vivants : 256 octets au seq 7, dans 1 bloc
-  blocs vivants à la fin du journal : 0 (0 octet)
-  utilisation de l'étendue : moyenne 100.0 %, minimum 100.0 %
-  fragmentation externe : moyenne 0.000, maximum 0.000 (au seq 1)
+Memory (requested sizes, as seen by the program):
+  peak live bytes: 256 bytes at seq 7, in 1 block
+  live blocks at end of log: 0 (0 bytes)
+  extent utilization: mean 100.0%, minimum 100.0%
+  external fragmentation: mean 0.000, maximum 0.000 (at seq 1)
 
-Fuites : aucune
-Anomalies : aucune
-Informations : 1
-  seq 2 : INFO_ZERO_SIZE à 0x1000 : realloc(p, 0) : comportement dépendant de l'implémentation (NULL ou pointeur unique), pas une erreur
+Leaks: none
+Anomalies: none
+Information: 1
+  seq 2: INFO_ZERO_SIZE at 0x1000: realloc(p, 0): implementation-defined behavior (NULL or unique pointer), not an error
 
-Résultat : aucune anomalie ni fuite (code de sortie 0)
+Result: no anomaly or leak (exit code 0)
 
-Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
-  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
-  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
-  du programme, pas la mémoire réellement consommée par l'allocateur.
+Limitations: the allocator's internal metadata (headers, pointers, padding) is not
+  visible to the program: it lies in the holes and is counted there. Sizes are the
+  requested ones, not the reserved ones. These metrics describe the address space
+  seen by the program, not the memory actually consumed by the allocator.

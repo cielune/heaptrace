@@ -1,20 +1,20 @@
-heaptrace : rapport d'analyse
-Journal : reuse_address.log (format v1, pid 312)
-Événements : 5 (M=2 C=0 R=0 F=3)
+heaptrace: analysis report
+Log: reuse_address.log (format v1, pid 312)
+Events: 5 (M=2 C=0 R=0 F=3)
 
-Mémoire (tailles demandées, vues du programme) :
-  pic d'octets vivants : 64 octets au seq 1, dans 1 bloc
-  blocs vivants à la fin du journal : 0 (0 octet)
-  utilisation de l'étendue : moyenne 100.0 %, minimum 100.0 %
-  fragmentation externe : moyenne 0.000, maximum 0.000 (au seq 1)
+Memory (requested sizes, as seen by the program):
+  peak live bytes: 64 bytes at seq 1, in 1 block
+  live blocks at end of log: 0 (0 bytes)
+  extent utilization: mean 100.0%, minimum 100.0%
+  external fragmentation: mean 0.000, maximum 0.000 (at seq 1)
 
-Fuites : aucune
-Anomalies : 1
-  seq 5 : DOUBLE_FREE à 0x1000 : free de 0x1000, déjà libérée au seq 4 et non réallouée depuis
+Leaks: none
+Anomalies: 1
+  seq 5: DOUBLE_FREE at 0x1000: free of 0x1000, already freed at seq 4 and not reallocated since
 
-Résultat : 1 anomalie et 0 fuite (code de sortie 1)
+Result: 1 anomaly and 0 leaks (exit code 1)
 
-Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
-  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
-  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
-  du programme, pas la mémoire réellement consommée par l'allocateur.
+Limitations: the allocator's internal metadata (headers, pointers, padding) is not
+  visible to the program: it lies in the holes and is counted there. Sizes are the
+  requested ones, not the reserved ones. These metrics describe the address space
+  seen by the program, not the memory actually consumed by the allocator.

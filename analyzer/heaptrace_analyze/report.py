@@ -1,12 +1,12 @@
-"""Rapport texte et code de sortie.
+"""Text report and exit code.
 
-Le rapport est déterministe (aucune date, aucun chemin absolu ajouté) pour
-pouvoir être comparé à des fichiers de référence.
+The report is deterministic (no date, no absolute path added) so that
+it can be compared with reference files.
 
-Codes de sortie de la commande :
-  0  ni anomalie ni fuite (les informations et les lignes ignorées ne comptent pas)
-  1  au moins une anomalie ou une fuite
-  2  erreur d'usage, fichier illisible ou journal invalide (décidé par cli.py)
+Exit codes of the command:
+  0  no anomaly or leak (informational entries and skipped lines do not count)
+  1  at least one anomaly or leak
+  2  usage error, unreadable file or invalid log (decided by cli.py)
 """
 from __future__ import annotations
 
@@ -22,10 +22,10 @@ EXIT_FINDINGS = 1
 EXIT_ERROR = 2
 
 LIMITATIONS = (
-    "Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont\n"
-    "  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles\n"
-    "  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu\n"
-    "  du programme, pas la mémoire réellement consommée par l'allocateur."
+    "Limitations: the allocator's internal metadata (headers, pointers, padding) is not\n"
+    "  visible to the program: it lies in the holes and is counted there. Sizes are the\n"
+    "  requested ones, not the reserved ones. These metrics describe the address space\n"
+    "  seen by the program, not the memory actually consumed by the allocator."
 )
 
 
@@ -35,110 +35,110 @@ def exit_code(analysis: Analysis) -> int:
 
 
 def _n(count: int, singular: str, plural: Optional[str] = None) -> str:
-    """« 0 bloc », « 1 bloc », « 2 blocs » (le pluriel commence à 2 en français)."""
-    if count >= 2:
+    """"0 blocks", "1 block", "2 blocks" (English plural applies to anything but 1)."""
+    if count != 1:
         return f"{count} {plural or singular + 's'}"
     return f"{count} {singular}"
 
 
 def _listing(items: List[Anomaly], limit: int, noun_rest: str) -> List[str]:
-    lines = [f"  seq {a.seq} : {a.type} à {fmt_addr(a.addr)} : {a.message}" for a in items[:limit]]
+    lines = [f"  seq {a.seq}: {a.type} at {fmt_addr(a.addr)}: {a.message}" for a in items[:limit]]
     rest = len(items) - limit
     if rest > 0:
-        lines.append(f"  ... et {rest} autre(s) {noun_rest} (voir --limit pour en afficher davantage)")
+        lines.append(f"  ... and {rest} more {noun_rest} (see --limit to show more)")
     return lines
 
 
 def render_report(analysis: Analysis, name: str, limit: int = DEFAULT_LIMIT) -> str:
-    """Construit le rapport texte. `name` est le nom du journal tel qu'on veut l'afficher."""
+    """Builds the text report. `name` is the log name as it should be displayed."""
     s = analysis.summary
     out: List[str] = []
 
-    out.append("heaptrace : rapport d'analyse")
+    out.append("heaptrace: analysis report")
     if analysis.header is None:
-        out.append(f"Journal : {name} (en-tête absent)")
+        out.append(f"Log: {name} (header missing)")
     else:
         pid = f", pid {analysis.header.pid}" if analysis.header.pid is not None else ""
-        out.append(f"Journal : {name} (format v{analysis.header.version}{pid})")
+        out.append(f"Log: {name} (format v{analysis.header.version}{pid})")
     counts = " ".join(f"{k}={s.counts[k]}" for k in ("M", "C", "R", "F"))
-    out.append(f"Événements : {s.event_count} ({counts})")
+    out.append(f"Events: {s.event_count} ({counts})")
 
     hs = s.heap_stats
     realloc_parts = [
-        (hs.realloc_in_place, "sur place"),
-        (hs.realloc_moved, "déplacés"),
-        (hs.realloc_as_malloc, "ancien pointeur nul"),
-        (hs.realloc_as_free, "taille 0 libérant le bloc"),
-        (hs.realloc_failed, "échoués (bloc conservé)"),
+        (hs.realloc_in_place, "in place"),
+        (hs.realloc_moved, "moved"),
+        (hs.realloc_as_malloc, "null old pointer"),
+        (hs.realloc_as_free, "size 0 freeing the block"),
+        (hs.realloc_failed, "failed (block kept)"),
     ]
     shown = [f"{label} {n}" for n, label in realloc_parts if n]
     if shown:
-        out.append("  realloc : " + ", ".join(shown))
+        out.append("  realloc: " + ", ".join(shown))
     if hs.failed_allocs:
-        out.append(f"  allocations échouées (adresse nulle) : {hs.failed_allocs}")
+        out.append(f"  failed allocations (null address): {hs.failed_allocs}")
     if hs.free_null:
-        out.append(f"  free(NULL) : {hs.free_null}")
+        out.append(f"  free(NULL): {hs.free_null}")
     if analysis.warnings:
-        out.append(f"Lignes ignorées : {len(analysis.warnings)} (voir les avertissements sur stderr)")
+        out.append(f"Skipped lines: {len(analysis.warnings)} (see the warnings on stderr)")
 
     out.append("")
-    out.append("Mémoire (tailles demandées, vues du programme) :")
+    out.append("Memory (requested sizes, as seen by the program):")
     if s.event_count == 0:
-        out.append("  aucun événement dans le journal")
+        out.append("  no events in the log")
     else:
         if s.peak_seq is None:
-            out.append("  pic d'octets vivants : 0 octet")
+            out.append("  peak live bytes: 0 bytes")
         else:
             out.append(
-                f"  pic d'octets vivants : {_n(s.peak_bytes, 'octet')} au seq {s.peak_seq}, "
-                f"dans {_n(s.peak_blocks, 'bloc')}"
+                f"  peak live bytes: {_n(s.peak_bytes, 'byte')} at seq {s.peak_seq}, "
+                f"in {_n(s.peak_blocks, 'block')}"
             )
         out.append(
-            f"  blocs vivants à la fin du journal : {s.final_live_blocks} "
-            f"({_n(s.final_live_bytes, 'octet')})"
+            f"  live blocks at end of log: {s.final_live_blocks} "
+            f"({_n(s.final_live_bytes, 'byte')})"
         )
         st = s.series_stats
         if st is None:
-            out.append("  utilisation et fragmentation : sans objet (aucun bloc vivant échantillonné)")
+            out.append("  utilization and fragmentation: not applicable (no live block sampled)")
         else:
             out.append(
-                f"  utilisation de l'étendue : moyenne {st.utilization_mean * 100:.1f} %, "
-                f"minimum {st.utilization_min * 100:.1f} %"
+                f"  extent utilization: mean {st.utilization_mean * 100:.1f}%, "
+                f"minimum {st.utilization_min * 100:.1f}%"
             )
             out.append(
-                f"  fragmentation externe : moyenne {st.fragmentation_mean:.3f}, "
-                f"maximum {st.fragmentation_max:.3f} (au seq {st.fragmentation_max_seq})"
+                f"  external fragmentation: mean {st.fragmentation_mean:.3f}, "
+                f"maximum {st.fragmentation_max:.3f} (at seq {st.fragmentation_max_seq})"
             )
         if s.sample_step > 1:
-            out.append(f"  (métriques calculées tous les {s.sample_step} événements)")
+            out.append(f"  (metrics computed every {s.sample_step} events)")
 
     out.append("")
     leaks = analysis.leaks
     if not leaks:
-        out.append("Fuites : aucune")
+        out.append("Leaks: none")
     else:
-        out.append(f"Fuites : {_n(s.leak_count, 'bloc')}, {_n(s.leak_bytes, 'octet')} non libérés")
-        out.extend(_listing(leaks, limit, "fuite(s)"))
+        out.append(f"Leaks: {_n(s.leak_count, 'block')}, {_n(s.leak_bytes, 'byte')} not freed")
+        out.extend(_listing(leaks, limit, "leak(s)"))
 
     errors = analysis.errors
     if not errors:
-        out.append("Anomalies : aucune")
+        out.append("Anomalies: none")
     else:
-        out.append(f"Anomalies : {len(errors)}")
-        out.extend(_listing(errors, limit, "anomalie(s)"))
+        out.append(f"Anomalies: {len(errors)}")
+        out.extend(_listing(errors, limit, "anomaly(ies)"))
 
     infos = analysis.infos
     if infos:
-        out.append(f"Informations : {len(infos)}")
-        out.extend(_listing(infos, limit, "information(s)"))
+        out.append(f"Information: {len(infos)}")
+        out.extend(_listing(infos, limit, "information entry(ies)"))
 
     out.append("")
     if not (s.anomaly_count or s.leak_count):
-        out.append("Résultat : aucune anomalie ni fuite (code de sortie 0)")
+        out.append("Result: no anomaly or leak (exit code 0)")
     else:
         out.append(
-            f"Résultat : {_n(s.anomaly_count, 'anomalie')} et {_n(s.leak_count, 'fuite')} "
-            f"(code de sortie 1)"
+            f"Result: {_n(s.anomaly_count, 'anomaly', 'anomalies')} and {_n(s.leak_count, 'leak')} "
+            f"(exit code 1)"
         )
     out.append("")
     out.append(LIMITATIONS)

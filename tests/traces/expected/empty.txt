@@ -1,16 +1,16 @@
-heaptrace : rapport d'analyse
-Journal : empty.log (format v1, pid 1)
-Événements : 0 (M=0 C=0 R=0 F=0)
+heaptrace: analysis report
+Log: empty.log (format v1, pid 1)
+Events: 0 (M=0 C=0 R=0 F=0)
 
-Mémoire (tailles demandées, vues du programme) :
-  aucun événement dans le journal
+Memory (requested sizes, as seen by the program):
+  no events in the log
 
-Fuites : aucune
-Anomalies : aucune
+Leaks: none
+Anomalies: none
 
-Résultat : aucune anomalie ni fuite (code de sortie 0)
+Result: no anomaly or leak (exit code 0)
 
-Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
-  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
-  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
-  du programme, pas la mémoire réellement consommée par l'allocateur.
+Limitations: the allocator's internal metadata (headers, pointers, padding) is not
+  visible to the program: it lies in the holes and is counted there. Sizes are the
+  requested ones, not the reserved ones. These metrics describe the address space
+  seen by the program, not the memory actually consumed by the allocator.

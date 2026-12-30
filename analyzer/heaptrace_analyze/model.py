@@ -1,22 +1,22 @@
-"""Modèle du tas : rejoue les événements et maintient l'état.
+"""Heap model: replays the events and maintains the state.
 
-État conservé :
-  - la liste des blocs vivants, triée par adresse (deux listes parallèles pour
-    chercher les voisins d'une adresse par dichotomie) ;
-  - l'historique de tous les blocs, avec leur seq d'allocation et de libération ;
-  - le dictionnaire des adresses récemment libérées (adresse -> seq de la
-    dernière libération). Une nouvelle allocation à cette adresse l'en retire,
-    donc une adresse réutilisée puis libérée normalement ne donne pas de faux
+State kept:
+  - the list of live blocks, sorted by address (two parallel lists to
+    find the neighbors of an address by binary search);
+  - the history of all blocks, with their allocation and free seq;
+  - the dictionary of recently freed addresses (address -> seq of the
+    last free). A new allocation at that address removes it from there,
+    so an address that is reused and then freed normally does not give a false
     DOUBLE_FREE.
 
-Un realloc est traité comme la libération de l'ancien bloc suivie de
-l'allocation du nouveau (exigence 4.2) : l'ancien bloc reçoit un seq de
-libération, un nouveau bloc est créé au seq du realloc. Pour le redimensionnement
-sur place, le nouveau bloc a la même adresse (champ `resize` = "in_place") ; pour
-un déplacement, une adresse différente (`resize` = "moved"). `resize_of` donne
-l'identifiant de l'ancien bloc.
+A realloc is handled as the free of the old block followed by the
+allocation of the new one (requirement 4.2): the old block gets a free
+seq, and a new block is created at the realloc's seq. For an in-place
+resize, the new block has the same address (`resize` field = "in_place"); for
+a move, a different address (`resize` = "moved"). `resize_of` gives
+the id of the old block.
 
-Un bloc est vivant à l'instant t si alloc_seq <= t < free_seq.
+A block is live at time t if alloc_seq <= t < free_seq.
 """
 from __future__ import annotations
 
@@ -33,12 +33,12 @@ from .parser import Event
 class Block:
     id: int
     addr: int
-    size: int  # taille demandée, en octets
+    size: int  # requested size, in bytes
     alloc_seq: int
     free_seq: Optional[int] = None
-    kind: str = "M"  # type de l'événement qui l'a créé : M, C ou R
-    resize_of: Optional[int] = None  # id du bloc précédent (realloc)
-    resize: Optional[str] = None  # "in_place" ou "moved" (realloc d'un bloc vivant)
+    kind: str = "M"  # type of the event that created it: M, C or R
+    resize_of: Optional[int] = None  # id of the previous block (realloc)
+    resize: Optional[str] = None  # "in_place" or "moved" (realloc of a live block)
 
     @property
     def end(self) -> int:
@@ -47,38 +47,38 @@ class Block:
 
 @dataclass
 class HeapStats:
-    """Compteurs d'événements particuliers."""
+    """Counters of particular events."""
 
     realloc_as_malloc: int = 0  # realloc(NULL, n)
-    realloc_as_free: int = 0  # realloc(p, 0) qui retourne NULL
-    realloc_failed: int = 0  # realloc(p, n) qui retourne NULL, n > 0
+    realloc_as_free: int = 0  # realloc(p, 0) that returns NULL
+    realloc_failed: int = 0  # realloc(p, n) that returns NULL, n > 0
     realloc_in_place: int = 0
     realloc_moved: int = 0
-    failed_allocs: int = 0  # malloc, calloc ou realloc qui retourne NULL avec une taille > 0
+    failed_allocs: int = 0  # malloc, calloc or realloc that returns NULL with a size > 0
     free_null: int = 0  # free(NULL)
 
 
 class Heap:
     def __init__(self, align: int = DEFAULT_ALIGN):
         if align < 1:
-            raise ValueError("l'alignement doit être au moins 1")
+            raise ValueError("alignment must be at least 1")
         self.align = align
-        self.blocks: List[Block] = []  # historique, dans l'ordre de création
+        self.blocks: List[Block] = []  # history, in creation order
         self.anomalies: List[Anomaly] = []
         self.stats = HeapStats()
         self.live_bytes = 0
         self.peak_bytes = 0
         self.peak_seq: Optional[int] = None
         self.peak_blocks = 0
-        self._addrs: List[int] = []  # adresses des blocs vivants, triées
-        self._live: List[Block] = []  # blocs vivants, dans le même ordre
-        self._freed: Dict[int, int] = {}  # adresse -> seq de la dernière libération
+        self._addrs: List[int] = []  # addresses of the live blocks, sorted
+        self._live: List[Block] = []  # live blocks, in the same order
+        self._freed: Dict[int, int] = {}  # address -> seq of the last free
 
-    # ----------------------------------------------------------------- lecture
+    # ----------------------------------------------------------------- reading
 
     @property
     def live(self) -> List[Block]:
-        """Blocs vivants triés par adresse (ne pas modifier)."""
+        """Live blocks sorted by address (do not modify)."""
         return self._live
 
     @property
@@ -86,15 +86,15 @@ class Heap:
         return len(self._live)
 
     def _find_live(self, addr: int) -> int:
-        """Indice du bloc vivant qui commence à `addr`, ou -1. S'il y en a
-        plusieurs (après un OVERLAP à la même adresse), le plus récent."""
+        """Index of the live block that starts at `addr`, or -1. If there are
+        several (after an OVERLAP at the same address), the most recent one."""
         i = bisect_right(self._addrs, addr) - 1
         if i >= 0 and self._addrs[i] == addr:
             return i
         return -1
 
     def _container(self, addr: int) -> Optional[Block]:
-        """Bloc vivant qui contient `addr` sans en être le début."""
+        """Live block that contains `addr` without being its start."""
         i = bisect_right(self._addrs, addr) - 1
         if i < 0:
             return None
@@ -107,7 +107,7 @@ class Heap:
 
     def _insert(self, seq: int, kind: str, addr: int, size: int, *,
                 resize_of: Optional[int] = None, resize: Optional[str] = None) -> Block:
-        """Crée un bloc vivant, vérifie le chevauchement avec ses deux voisins."""
+        """Creates a live block, checks for overlap with its two neighbors."""
         block = Block(len(self.blocks), addr, size, seq, None, kind, resize_of, resize)
         i = bisect_right(self._addrs, addr)
         prev = self._live[i - 1] if i > 0 else None
@@ -120,7 +120,7 @@ class Heap:
         return block
 
     def _close(self, index: int, seq: int) -> Block:
-        """Retire le bloc vivant d'indice `index` et note son seq de libération."""
+        """Removes the live block at index `index` and records its free seq."""
         block = self._live.pop(index)
         self._addrs.pop(index)
         block.free_seq = seq
@@ -131,10 +131,10 @@ class Heap:
         if anomaly is not None:
             self.anomalies.append(anomaly)
 
-    # ------------------------------------------------------------ événements
+    # ------------------------------------------------------------ events
 
     def apply(self, event: Event) -> None:
-        """Rejoue un événement. Les anomalies détectées s'ajoutent à self.anomalies."""
+        """Replays an event. Detected anomalies are appended to self.anomalies."""
         kind = event.kind
         if kind == "M" or kind == "C":
             self._allocate(event, event.alloc_size)
@@ -150,15 +150,15 @@ class Heap:
 
     def _allocate(self, event: Event, size: int, call: Optional[str] = None, *, info: bool = True,
                   resize_of: Optional[int] = None, resize: Optional[str] = None) -> None:
-        """M, C, ou la partie « allocation » d'un realloc."""
+        """M, C, or the "allocation" part of a realloc."""
         if size == 0 and info:
             self._report(invariants.zero_size_info(event.seq, call or call_name(event), event.ptr))
         if event.ptr == 0:
             if size > 0:
-                self.stats.failed_allocs += 1  # échec d'allocation : rien à faire
+                self.stats.failed_allocs += 1  # allocation failure: nothing to do
             return
         self._report(invariants.check_misaligned(event.seq, event.ptr, self.align))
-        self._freed.pop(event.ptr, None)  # adresse réutilisée : nouveau bloc sans lien
+        self._freed.pop(event.ptr, None)  # address reused: new block with no link
         self._insert(event.seq, event.kind, event.ptr, size, resize_of=resize_of, resize=resize)
 
     def _bad_free(self, seq: int, addr: int, what: str) -> None:
@@ -168,12 +168,12 @@ class Heap:
 
     def _free(self, event: Event) -> None:
         if event.ptr == 0:
-            self.stats.free_null += 1  # free(NULL) : permis, pas une erreur
+            self.stats.free_null += 1  # free(NULL): allowed, not an error
             return
         self._release(event.seq, event.ptr, "free")
 
     def _release(self, seq: int, addr: int, what: str) -> None:
-        """Libère le bloc qui commence à addr ; sinon signale DOUBLE_FREE ou INVALID_FREE."""
+        """Frees the block that starts at addr; otherwise reports DOUBLE_FREE or INVALID_FREE."""
         index = self._find_live(addr)
         if index < 0:
             self._bad_free(seq, addr, what)
@@ -184,25 +184,25 @@ class Heap:
     def _realloc(self, event: Event) -> None:
         old, size, new = event.old_ptr, event.size, event.ptr
 
-        # 1. ancien pointeur nul : c'est un malloc
+        # 1. null old pointer: it is a malloc
         if old == 0:
             self.stats.realloc_as_malloc += 1
             self._allocate(event, size, "realloc(NULL, 0)")
             return
 
-        # 2. taille nulle : information, puis free de l'ancien pointeur si le résultat est NULL
+        # 2. zero size: information, then free of the old pointer if the result is NULL
         if size == 0:
             self._report(invariants.zero_size_info(event.seq, "realloc(p, 0)", new or old))
             if new == 0:
                 self.stats.realloc_as_free += 1
                 self._release(event.seq, old, "realloc")
                 return
-            # résultat non nul : la suite le traite comme un redimensionnement
+            # non-null result: the rest handles it as a resize
 
         index = self._find_live(old)
         if index < 0:
-            # Ancien pointeur invalide : signalé, puis le résultat éventuel est
-            # traité comme une allocation neuve.
+            # Invalid old pointer: reported, then the result, if any, is
+            # handled as a fresh allocation.
             self._bad_free(event.seq, old, "realloc")
             if new == 0:
                 if size > 0:
@@ -211,7 +211,7 @@ class Heap:
             self._allocate(event, size, "realloc", info=False)
             return
 
-        # 3. échec (résultat nul, taille non nulle) : l'ancien bloc reste vivant
+        # 3. failure (null result, non-zero size): the old block stays live
         if new == 0:
             self.stats.realloc_failed += 1
             self.stats.failed_allocs += 1
@@ -219,12 +219,12 @@ class Heap:
 
         previous = self._close(index, event.seq)
         if new == old:
-            # 4. redimensionnement sur place : même adresse, on revérifie les voisins
+            # 4. in-place resize: same address, the neighbors are checked again
             self.stats.realloc_in_place += 1
             self._insert(event.seq, "R", new, size, resize_of=previous.id, resize="in_place")
             return
 
-        # 5. déplacement : l'ancien bloc est libéré, le nouveau est une allocation
+        # 5. move: the old block is freed, the new one is an allocation
         self.stats.realloc_moved += 1
         self._freed[old] = event.seq
         self._report(invariants.check_misaligned(event.seq, new, self.align))
@@ -233,7 +233,7 @@ class Heap:
 
 
 def call_name(event: Event) -> str:
-    """Appel d'origine sous forme lisible, pour les messages."""
+    """Original call in readable form, for messages."""
     if event.kind == "M":
         return f"malloc({event.size})"
     if event.kind == "C":

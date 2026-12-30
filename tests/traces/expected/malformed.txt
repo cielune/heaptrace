@@ -1,20 +1,20 @@
-heaptrace : rapport d'analyse
-Journal : malformed.log (format v1, pid 200)
-Événements : 4 (M=2 C=0 R=0 F=2)
-Lignes ignorées : 5 (voir les avertissements sur stderr)
+heaptrace: analysis report
+Log: malformed.log (format v1, pid 200)
+Events: 4 (M=2 C=0 R=0 F=2)
+Skipped lines: 5 (see the warnings on stderr)
 
-Mémoire (tailles demandées, vues du programme) :
-  pic d'octets vivants : 96 octets au seq 3, dans 2 blocs
-  blocs vivants à la fin du journal : 0 (0 octet)
-  utilisation de l'étendue : moyenne 77.8 %, minimum 33.3 %
-  fragmentation externe : moyenne 0.000, maximum 0.000 (au seq 1)
+Memory (requested sizes, as seen by the program):
+  peak live bytes: 96 bytes at seq 3, in 2 blocks
+  live blocks at end of log: 0 (0 bytes)
+  extent utilization: mean 77.8%, minimum 33.3%
+  external fragmentation: mean 0.000, maximum 0.000 (at seq 1)
 
-Fuites : aucune
-Anomalies : aucune
+Leaks: none
+Anomalies: none
 
-Résultat : aucune anomalie ni fuite (code de sortie 0)
+Result: no anomaly or leak (exit code 0)
 
-Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
-  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
-  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
-  du programme, pas la mémoire réellement consommée par l'allocateur.
+Limitations: the allocator's internal metadata (headers, pointers, padding) is not
+  visible to the program: it lies in the holes and is counted there. Sizes are the
+  requested ones, not the reserved ones. These metrics describe the address space
+  seen by the program, not the memory actually consumed by the allocator.

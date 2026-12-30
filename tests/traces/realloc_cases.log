@@ -1,8 +1,8 @@
 # heaptrace v1 pid=309
-# Tous les cas de realloc, sans aucune anomalie ni fuite. R=6 M=1 F=1.
-# seq 1 : ancien pointeur nul. seq 2 : taille 0 qui retourne NULL (libère ; information).
-# seq 3 : realloc(NULL, 32) qui échoue. seq 5 : échec, l'ancien bloc reste vivant.
-# seq 6 : sur place. seq 7 : déplacement.
+# All realloc cases, with no anomaly or leak. R=6 M=1 F=1.
+# seq 1: null old pointer. seq 2: size 0 that returns NULL (frees; information).
+# seq 3: realloc(NULL, 32) that fails. seq 5: failure, the old block stays live.
+# seq 6: in place. seq 7: move.
 R 1 0x0 64 0x1000
 R 2 0x1000 0 0x0
 R 3 0x0 32 0x0

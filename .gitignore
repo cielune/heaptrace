@@ -1,23 +1,23 @@
-# --- Spécifications de travail ---------
+# --- Working specifications ------------
 /specs/
 
-# --- Allocateur personnel : ne jamais le versionner (exigence 10.4) --------
-# L'outil le trace avec --alloc, depuis un chemin hors du dépôt. Ces motifs
-# protègent contre un ajout accidentel s'il est copié ici.
+# --- Personal allocator: never commit it (requirement 10.4) ----------------
+# The tool traces it with --alloc, from a path outside the repository. These
+# patterns guard against an accidental addition if it is copied here.
 libmalloc*
 /private/
 /perso/
 
-# --- Journaux et rapports générés ------------------------------------------
-# Les journaux d'essai écrits à la main restent versionnés (tests/traces).
+# --- Generated logs and reports --------------------------------------------
+# Hand-written test logs stay versioned (tests/traces).
 *.log
 !/tests/traces/*.log
-# Rapports HTML produits par 'heaptrace analyze --html' à la racine.
-# Le modèle de page (viewer/) et les captures de docs/ restent versionnés.
+# HTML reports produced by 'heaptrace analyze --html' at the root.
+# The page template (viewer/) and the screenshots in docs/ stay versioned.
 /rapport*.html
 /report*.html
 
-# --- C : compilation -------------------------------------------------------
+# --- C: build --------------------------------------------------------------
 /build/
 *.o
 *.so
@@ -27,12 +27,12 @@ libmalloc*
 *.gcda
 *.gcno
 
-# Binaires des programmes d'essai : on ne versionne que les sources.
+# Test program binaries: only the sources are versioned.
 /tests/programs/*
 !/tests/programs/*.c
 !/tests/programs/*.h
 
-# Fichiers produits par les plantages et les débogueurs
+# Files produced by crashes and debuggers
 core
 core.[0-9]*
 vgcore.*
@@ -50,10 +50,14 @@ __pycache__/
 .coverage
 htmlcov/
 
-# --- Secrets et environnement local -------------------------------------------
+# --- JavaScript: optional page checks (tests/viewer) -------------------------
+node_modules/
+package-lock.json
+
+# --- Secrets and local environment --------------------------------------------
 .env
 
-# --- Éditeurs et système -------------------------------------------------------
+# --- Editors and system --------------------------------------------------------
 .vscode/
 .idea/
 .cache/

@@ -1,5 +1,5 @@
 /*
- * logfmt.c : voir logfmt.h. Aucune allocation dans ce fichier.
+ * logfmt.c: see logfmt.h. No allocation in this file.
  */
 #include "logfmt.h"
 
@@ -10,7 +10,7 @@
 #include <unistd.h>
 
 /* ------------------------------------------------------------------ */
-/* Conversions entier / adresse vers texte (tâche 3.1)                 */
+/* Integer / address to text conversions (task 3.1)                    */
 /* ------------------------------------------------------------------ */
 
 size_t ht_fmt_u64(char *dst, uint64_t value)
@@ -48,7 +48,7 @@ size_t ht_fmt_ptr(char *dst, const void *ptr)
 }
 
 /* ------------------------------------------------------------------ */
-/* Écriture                                                            */
+/* Writing                                                            */
 /* ------------------------------------------------------------------ */
 
 int ht_write_all(int fd, const char *buf, size_t len)
@@ -72,12 +72,12 @@ void ht_err(const char *msg)
 }
 
 /* ------------------------------------------------------------------ */
-/* Ouverture du journal (tâche 3.2)                                    */
+/* Opening the log (task 3.2)                                         */
 /* ------------------------------------------------------------------ */
 
-/* Les descripteurs du journal sont placés au-dessus de cette valeur pour ne
- * pas prendre un numéro bas que le programme tracé pourrait attendre
- * (exigence 2.1 : ne pas perturber le programme). */
+/* The log descriptor is moved above this value so that it does not take a
+ * low number the traced program might expect (requirement 2.1: do not
+ * disturb the program). */
 #define HT_MIN_LOG_FD 900
 
 #define LOG_UNOPENED (-2)
@@ -95,19 +95,19 @@ static void log_open(void)
     if (path == NULL || path[0] == '\0')
         path = HT_LOG_DEFAULT_PATH;
 
-    /* O_TRUNC : un nouveau lancement remplace le journal précédent.
-     * O_APPEND : chaque write(2) est ajouté à la fin, d'un seul bloc. */
+    /* O_TRUNC: a new run replaces the previous log.
+     * O_APPEND: each write(2) is added at the end, in one piece. */
     fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND | O_CLOEXEC, 0644);
     if (fd < 0) {
-        ht_err("heaptrace: impossible d'ouvrir le journal '");
+        ht_err("heaptrace: cannot open log file '");
         ht_err(path);
-        ht_err("' (variable " HT_LOG_ENV "), le programme continue sans journal\n");
+        ht_err("' (variable " HT_LOG_ENV "), the program continues without a log\n");
         g_log_fd = LOG_DISABLED;
         return;
     }
 
-    /* Déplace le descripteur vers un numéro élevé ; en cas d'échec (limite
-     * de descripteurs basse), on garde le numéro obtenu. */
+    /* Move the descriptor to a high number; on failure (low descriptor
+     * limit), keep the number we got. */
     int high = fcntl(fd, F_DUPFD_CLOEXEC, HT_MIN_LOG_FD);
     if (high >= 0) {
         close(fd);
@@ -115,7 +115,7 @@ static void log_open(void)
     }
     g_log_fd = fd;
 
-    /* En-tête : "# heaptrace v1 pid=12345" */
+    /* Header: "# heaptrace v1 pid=12345" */
     static const char prefix[] = "# heaptrace v" ;
     memcpy(hdr, prefix, sizeof prefix - 1);
     n = sizeof prefix - 1;
@@ -128,7 +128,7 @@ static void log_open(void)
         g_log_fd = LOG_DISABLED;
 }
 
-/* Renvoie le descripteur du journal, ou -1 si le traçage est désactivé. */
+/* Returns the log descriptor, or -1 if tracing is disabled. */
 static int log_fd(void)
 {
     if (g_log_fd == LOG_UNOPENED)
@@ -136,12 +136,17 @@ static int log_fd(void)
     return g_log_fd;
 }
 
+void ht_log_init(void)
+{
+    (void)log_fd();
+}
+
 /* ------------------------------------------------------------------ */
-/* Construction et écriture d'une ligne                                */
+/* Building and writing a line                                        */
 /* ------------------------------------------------------------------ */
 
-/* Taille maximale d'une ligne : "R " + 4 champs de 20 caractères au plus
- * + séparateurs + '\n', soit moins de 120 octets. */
+/* Maximum line length: "R " + 4 fields of at most 20 characters
+ * + separators + '\n', i.e. fewer than 120 bytes. */
 #define LINE_MAX_LEN 160
 
 struct line {
@@ -169,8 +174,8 @@ static void line_ptr(struct line *l, const void *p)
     l->len += ht_fmt_ptr(l->buf + l->len, p);
 }
 
-/* Une seule écriture par ligne : le fichier ne contient jamais de ligne
- * coupée au milieu, même si le programme est tué juste après. */
+/* One write per line: the file never contains a line cut in the middle,
+ * even if the program is killed right afterwards. */
 static void line_flush(struct line *l, int fd)
 {
     l->buf[l->len++] = '\n';

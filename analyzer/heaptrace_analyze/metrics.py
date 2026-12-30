@@ -1,22 +1,22 @@
-"""Métriques d'utilisation de la mémoire.
+"""Memory usage metrics.
 
-Définitions (document de conception), à un instant donné, avec les blocs
-vivants triés par adresse :
+Definitions (design document), at a given time, with the live blocks
+sorted by address:
 
-  octets vivants    somme des tailles demandées des blocs vivants
-  étendue           fin du dernier bloc moins début du premier
-  trous             espaces entre deux blocs vivants consécutifs
-  utilisation       octets vivants / étendue (0 s'il n'y a pas d'étendue)
-  fragmentation     1 - (plus grand trou / somme des trous), et 0 s'il n'y a aucun trou
+  live bytes        sum of the requested sizes of the live blocks
+  extent            end of the last block minus start of the first
+  holes             gaps between two consecutive live blocks
+  utilization       live bytes / extent (0 if there is no extent)
+  fragmentation     1 - (largest hole / sum of holes), and 0 if there is no hole
 
-Limite : les métadonnées de l'allocateur (en-têtes, pointeurs) se trouvent dans
-les trous et ne sont pas visibles. Ces métriques décrivent l'espace vu du
-programme, pas la mémoire réellement consommée par l'allocateur.
+Limitation: the allocator's metadata (headers, pointers) lies in the
+holes and is not visible. These metrics describe the space as seen by the
+program, not the memory actually consumed by the allocator.
 
-Coût : le calcul d'un échantillon parcourt tous les blocs vivants. Les octets
-vivants, le nombre de blocs et le pic sont suivis à chaque événement par le
-modèle (coût constant) ; l'étendue, les trous et ce qui en dérive ne sont
-calculés que toutes les K événements, K étant choisi pour obtenir environ
+Cost: computing a sample walks all live blocks. Live bytes,
+the block count and the peak are tracked on every event by the
+model (constant cost); the extent, the holes and what derives from them are
+computed only every K events, K being chosen to get about
 SERIES_TARGET_POINTS points.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, List, Optional, Sequence, Tuple
 
-#: Nombre de points visé pour la série (exigence 6, tâche 8.3).
+#: Target number of points for the series (requirement 6, task 8.3).
 SERIES_TARGET_POINTS = 2000
 
 
@@ -39,11 +39,11 @@ class Sample:
 
 
 def snapshot(blocks: Iterable) -> Tuple[int, int, int]:
-    """Renvoie (étendue, somme des trous, plus grand trou) pour des blocs triés par adresse.
+    """Returns (extent, sum of holes, largest hole) for blocks sorted by address.
 
-    Les blocs doivent avoir les attributs `addr` et `end`. Si des blocs se
-    chevauchent (anomalie OVERLAP), la fin retenue est la plus grande vue
-    jusque-là, et seuls les vrais espaces vides comptent comme trous.
+    Blocks must have the attributes `addr` and `end`. If blocks
+    overlap (OVERLAP anomaly), the end used is the largest seen
+    so far, and only real empty gaps count as holes.
     """
     iterator = iter(blocks)
     first = next(iterator, None)
@@ -69,7 +69,7 @@ def utilization(live_bytes: int, extent: int) -> float:
 
 
 def fragmentation(total_holes: int, largest_hole: int) -> float:
-    """1 - plus grand trou / somme des trous ; 0 quand il n'y a aucun trou."""
+    """1 - largest hole / sum of holes; 0 when there is no hole."""
     if total_holes == 0:
         return 0.0
     return 1.0 - largest_hole / total_holes
@@ -88,15 +88,15 @@ def make_sample(seq: int, live_bytes: int, live_blocks: Sequence) -> Sample:
 
 
 def sampling_step(event_count: int, target_points: int = SERIES_TARGET_POINTS) -> int:
-    """Intervalle K entre deux échantillons pour viser `target_points` points (au moins 1)."""
+    """Interval K between two samples to aim for `target_points` points (at least 1)."""
     if target_points < 1:
-        raise ValueError("target_points doit être au moins 1")
-    return max(1, -(-event_count // target_points))  # division par excès
+        raise ValueError("target_points must be at least 1")
+    return max(1, -(-event_count // target_points))  # ceiling division
 
 
 class SeriesCollector:
-    """Décide à quels événements prendre un échantillon : tous les K événements,
-    et toujours le dernier."""
+    """Decides at which events to take a sample: every K events,
+    and always the last one."""
 
     def __init__(self, event_count: int, target_points: int = SERIES_TARGET_POINTS):
         self.event_count = event_count
@@ -104,14 +104,14 @@ class SeriesCollector:
         self.samples: List[Sample] = []
 
     def observe(self, index: int, seq: int, heap) -> None:
-        """À appeler après l'événement d'indice `index` (à partir de 0)."""
+        """To be called after the event with index `index` (starting at 0)."""
         if (index + 1) % self.step == 0 or index == self.event_count - 1:
             self.samples.append(make_sample(seq, heap.live_bytes, heap.live))
 
 
 @dataclass(frozen=True)
 class SeriesStats:
-    """Résumé des échantillons où au moins un bloc est vivant."""
+    """Summary of the samples where at least one block is live."""
 
     samples: int
     max_extent: int
@@ -123,11 +123,11 @@ class SeriesStats:
 
 
 def summarize_series(samples: Sequence[Sample]) -> Optional[SeriesStats]:
-    """None s'il n'y a aucun échantillon avec un bloc vivant."""
+    """None if there is no sample with a live block."""
     busy = [s for s in samples if s.live_blocks > 0]
     if not busy:
         return None
-    worst = max(busy, key=lambda s: s.fragmentation)  # premier en cas d'égalité
+    worst = max(busy, key=lambda s: s.fragmentation)  # first one in case of a tie
     return SeriesStats(
         samples=len(busy),
         max_extent=max(s.extent for s in busy),

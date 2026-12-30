@@ -1,5 +1,5 @@
 # heaptrace v1 pid=305
-# Attendu : 1 OVERLAP au seq 2 (même adresse retournée deux fois). Les deux free suivants sont valides.
+# Expected: 1 OVERLAP at seq 2 (same address returned twice). The two following frees are valid.
 M 1 32 0x1000
 M 2 32 0x1000
 F 3 0x1000

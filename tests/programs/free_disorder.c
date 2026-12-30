@@ -1,15 +1,15 @@
 /*
- * free_disorder.c : programme sain, libérations dans le désordre.
+ * free_disorder.c: healthy program, frees in scrambled order.
  *
- * Alloue 64 blocs de tailles variées, les libère dans un ordre mélangé (pas de
- * 37 modulo 64, qui parcourt chaque indice une fois), réalloue 32 blocs dans
- * les trous laissés, puis les libère en ordre inverse.
+ * Allocates 64 blocks of varied sizes, frees them in a shuffled order (step
+ * of 37 modulo 64, which visits each index once), allocates 32 blocks again
+ * in the holes left behind, then frees them in reverse order.
  *
- * Événements attendus dans le journal : M=96 F=96 (192 lignes).
- * Résultat attendu de l'analyse : 0 anomalie, 0 fuite. Des adresses sont très
- * probablement réutilisées : elles doivent être traitées comme de nouveaux
- * blocs, sans faux DOUBLE_FREE.
- * Code de sortie du programme : 0.
+ * Expected events in the log: M=96 F=96 (192 lines).
+ * Expected analysis result: 0 anomalies, 0 leaks. Addresses are very
+ * likely reused: they must be treated as new blocks, with no false
+ * DOUBLE_FREE.
+ * Program exit code: 0.
  */
 #include "common.h"
 
@@ -45,6 +45,6 @@ int main(void)
     for (int i = M - 1; i >= 0; i--)
         free(second[i]);
 
-    say("free_disorder: %d + %d blocs\n", N, M);
+    say("free_disorder: %d + %d blocks\n", N, M);
     return 0;
 }

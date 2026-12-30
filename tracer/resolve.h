@@ -1,11 +1,11 @@
 /*
- * resolve.h : résolution des vraies fonctions d'allocation et amorçage.
+ * resolve.h: resolution of the real allocation functions, and bootstrap.
  *
- * Le traceur définit malloc, calloc, realloc et free. Pour appeler
- * l'allocateur testé, il le cherche avec dlsym(RTLD_NEXT, ...). Or dlsym peut
- * lui-même demander de la mémoire (typiquement calloc) avant que les vraies
- * fonctions soient connues. Pendant cette fenêtre, les demandes sont servies
- * par une petite réserve statique (voir resolve.c).
+ * The tracer defines malloc, calloc, realloc and free. To call the allocator
+ * under test, it looks it up with dlsym(RTLD_NEXT, ...). But dlsym may itself
+ * ask for memory (typically calloc) before the real functions are known.
+ * During that window, requests are served from a small static pool (see
+ * resolve.c).
  */
 #ifndef HEAPTRACE_RESOLVE_H
 #define HEAPTRACE_RESOLVE_H
@@ -17,32 +17,32 @@ typedef void *(*ht_calloc_fn)(size_t, size_t);
 typedef void *(*ht_realloc_fn)(void *, size_t);
 typedef void (*ht_free_fn)(void *);
 
-/* Vraies fonctions. Valides seulement quand ht_resolved vaut 1. */
+/* Real functions. Valid only when ht_resolved is 1. */
 extern ht_malloc_fn ht_real_malloc;
 extern ht_calloc_fn ht_real_calloc;
 extern ht_realloc_fn ht_real_realloc;
 extern ht_free_fn ht_real_free;
 
-extern int ht_resolved;  /* 1 quand les quatre fonctions sont connues */
-extern int ht_resolving; /* 1 pendant la résolution (amorçage en cours) */
+extern int ht_resolved;  /* 1 once the four functions are known */
+extern int ht_resolving; /* 1 during resolution (bootstrap in progress) */
 
-/* Résout les quatre fonctions. Si l'une est introuvable : message sur stderr
- * puis arrêt du programme (code 127). Ne doit pas être appelée quand
- * ht_resolving vaut déjà 1. */
+/* Resolves the four functions. If one is missing: message on stderr, then
+ * the program is stopped (exit code 127). Must not be called when
+ * ht_resolving is already 1. */
 void ht_resolve_all(void);
 
-/* Réserve d'amorçage, utilisée uniquement tant que ht_resolving vaut 1.
- * La mémoire rendue est toujours à zéro. Renvoie NULL (errno = ENOMEM) si la
- * demande est trop grande ou si la réserve est épuisée. */
+/* Bootstrap pool, used only while ht_resolving is 1. The returned memory is
+ * always zeroed. Returns NULL (errno = ENOMEM) if the request is too large
+ * or the pool is exhausted. */
 void *ht_boot_malloc(size_t size);
 void *ht_boot_calloc(size_t nmemb, size_t size);
 void *ht_boot_realloc(void *ptr, size_t size);
 
-/* Vrai si ptr appartient à la réserve d'amorçage. Un tel pointeur ne doit
- * jamais être transmis à l'allocateur testé, ni être journalisé. */
+/* True if ptr belongs to the bootstrap pool. Such a pointer must never be
+ * passed to the allocator under test, nor be logged. */
 int ht_is_boot_ptr(const void *ptr);
 
-/* Taille utile d'un bloc de la réserve (ptr doit vérifier ht_is_boot_ptr). */
+/* Usable size of a pool block (ptr must satisfy ht_is_boot_ptr). */
 size_t ht_boot_size(const void *ptr);
 
 #endif

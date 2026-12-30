@@ -1,4 +1,4 @@
-"""Tâche 5 : lecture du journal."""
+"""Task 5: log reading."""
 import pytest
 
 from heaptrace_analyze.parser import (
@@ -36,7 +36,7 @@ def test_the_four_event_types():
 
 
 def test_line_numbers_are_kept():
-    result = parse_text(H + "# commentaire\n\nM 1 8 0x10\n")
+    result = parse_text(H + "# comment\n\nM 1 8 0x10\n")
     assert result.events[0].line_no == 4
 
 
@@ -51,13 +51,13 @@ def test_uppercase_hex_and_crlf_are_accepted():
 
 
 def test_comments_and_blank_lines_are_ignored():
-    result = parse_text(H + "# un commentaire\n\n   \nM 1 8 0x10\n")
+    result = parse_text(H + "# a comment\n\n   \nM 1 8 0x10\n")
     assert len(result.events) == 1 and not result.warnings
 
 
-# --- en-tête ---------------------------------------------------------------
+# --- header ---------------------------------------------------------------
 
-def test_zero_byte_file_is_an_empty_journal():
+def test_zero_byte_file_is_an_empty_log():
     result = parse_text("")
     assert result.header is None and result.events == [] and result.warnings == []
 
@@ -70,9 +70,9 @@ def test_unsupported_version_is_fatal():
 @pytest.mark.parametrize(
     "text",
     [
-        "M 1 8 0x10\n",  # pas d'en-tête
-        "# autre chose\nM 1 8 0x10\n",
-        "\n# heaptrace v1 pid=1\n",  # l'en-tête doit être la première ligne
+        "M 1 8 0x10\n",  # no header
+        "# something else\nM 1 8 0x10\n",
+        "\n# heaptrace v1 pid=1\n",  # the header must be the first line
         "# heaptrace vX pid=1\n",
     ],
 )
@@ -82,43 +82,43 @@ def test_missing_or_invalid_header_is_fatal(text):
     assert info.value.line_no == 1
 
 
-# --- lignes mal formées ----------------------------------------------------
+# --- malformed lines ----------------------------------------------------
 
 @pytest.mark.parametrize(
     "line, fragment",
     [
-        ("X 2 8 0x2000", "type d'événement inconnu"),
-        ("M 2 abc 0x2000", "taille invalide"),
-        ("M 2 -5 0x2000", "taille invalide"),
-        ("M x 8 0x2000", "seq invalide"),
-        ("M 2 8 2000", "adresse invalide"),
-        ("M 2 8 0x", "adresse invalide"),
-        ("M 2 8 0xZZ", "adresse invalide"),
-        ("M 2 8 0x10000000000000000", "adresse invalide"),  # plus de 64 bits
-        ("M 2 99999999999999999999999 0x10", "hors limites"),
-        ("M 2 8", "attend 3 champ"),
-        ("F 2", "attend 2 champ"),
-        ("F 2 0x10 extra", "attend 2 champ"),
-        ("C 2 8 0x10", "attend 4 champ"),
-        ("R 2 0x10 8", "attend 4 champ"),
-        ("m 2 8 0x10", "type d'événement inconnu"),
+        ("X 2 8 0x2000", "unknown event type"),
+        ("M 2 abc 0x2000", "invalid size"),
+        ("M 2 -5 0x2000", "invalid size"),
+        ("M x 8 0x2000", "invalid seq"),
+        ("M 2 8 2000", "invalid address"),
+        ("M 2 8 0x", "invalid address"),
+        ("M 2 8 0xZZ", "invalid address"),
+        ("M 2 8 0x10000000000000000", "invalid address"),  # more than 64 bits
+        ("M 2 99999999999999999999999 0x10", "out of range"),
+        ("M 2 8", "expects 3 field"),
+        ("F 2", "expects 2 field"),
+        ("F 2 0x10 extra", "expects 2 field"),
+        ("C 2 8 0x10", "expects 4 field"),
+        ("R 2 0x10 8", "expects 4 field"),
+        ("m 2 8 0x10", "unknown event type"),
     ],
 )
 def test_malformed_line_is_reported_with_its_number(line, fragment):
     result = parse_text(H + "M 1 8 0x100\n" + line + "\nF 3 0x100\n")
-    assert [e.seq for e in result.events] == [1, 3]  # la ligne fautive est ignorée, le reste est lu
+    assert [e.seq for e in result.events] == [1, 3]  # the faulty line is ignored, the rest is read
     assert len(result.warnings) == 1
     warning = result.warnings[0]
     assert warning.line_no == 3
     assert fragment in warning.message
-    assert str(warning).startswith("ligne 3 : ")
+    assert str(warning).startswith("line 3: ")
 
 
 def test_strict_stops_at_the_first_malformed_line():
     with pytest.raises(LogFormatError) as info:
-        parse_text(H + "M 1 8 0x100\nbidon\nF 3 0x100\n", strict=True)
+        parse_text(H + "M 1 8 0x100\nbogus\nF 3 0x100\n", strict=True)
     assert info.value.line_no == 3
-    assert str(info.value).startswith("ligne 3 : ")
+    assert str(info.value).startswith("line 3: ")
 
 
 def test_parse_line_raises_value_error():
@@ -127,22 +127,22 @@ def test_parse_line_raises_value_error():
     assert parse_line("F 9 0x10").seq == 9
 
 
-# --- journal tronqué -------------------------------------------------------
+# --- truncated log -------------------------------------------------------
 
 def test_truncated_last_line_is_ignored_with_a_warning():
-    result = parse_text(H + "M 1 8 0x100\nF 2 0x1")  # la dernière ligne n'a pas de saut de ligne
+    result = parse_text(H + "M 1 8 0x100\nF 2 0x1")  # the last line has no newline
     assert [e.seq for e in result.events] == [1]
     assert len(result.warnings) == 1
     assert result.warnings[0].line_no == 3
-    assert "tronquée" in result.warnings[0].message
+    assert "truncated" in result.warnings[0].message
 
 
 def test_last_line_without_newline_is_ignored_even_if_it_looks_valid():
-    # Le traceur termine toujours ses lignes : sans saut de ligne, on ne peut pas
-    # savoir si "0x1000" était "0x10003040" avant la coupure.
+    # The tracer always terminates its lines: without a newline, there is no way to
+    # know whether "0x1000" was "0x10003040" before the cut.
     result = parse_text(H + "M 1 8 0x100\nF 2 0x100")
     assert [e.seq for e in result.events] == [1]
-    assert "tronquée" in result.warnings[0].message
+    assert "truncated" in result.warnings[0].message
 
 
 def test_truncated_line_does_not_stop_strict_mode():
@@ -150,7 +150,7 @@ def test_truncated_line_does_not_stop_strict_mode():
     assert [e.seq for e in result.events] == [1] and len(result.warnings) == 1
 
 
-def test_truncated_header_gives_an_empty_journal_with_a_warning():
+def test_truncated_header_gives_an_empty_log_with_a_warning():
     result = parse_text("# heaptrace v1 pi")
     assert result.header is None and result.events == []
     assert len(result.warnings) == 1
@@ -162,15 +162,15 @@ def test_non_increasing_seq_is_a_warning_and_the_event_is_kept():
     result = parse_text(H + "M 5 8 0x100\nM 5 8 0x200\nM 3 8 0x300\n")
     assert len(result.events) == 3
     assert [w.line_no for w in result.warnings] == [3, 4]
-    assert "non croissant" in result.warnings[0].message
+    assert "not increasing" in result.warnings[0].message
 
 
 def test_non_increasing_seq_is_fatal_in_strict_mode():
-    with pytest.raises(LogFormatError, match="non croissant"):
+    with pytest.raises(LogFormatError, match="not increasing"):
         parse_text(H + "M 5 8 0x100\nM 4 8 0x200\n", strict=True)
 
 
-# --- fichiers ----------------------------------------------------------------
+# --- files ----------------------------------------------------------------
 
 def test_parse_file(tmp_path):
     path = tmp_path / "t.log"

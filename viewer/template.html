@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>heaptrace</title>
+<!--
+  Page template. The three tokens of the form two underscores + HEAPTRACE_CSS, _JS or _DATA
+  + two underscores (see below) are replaced at generation time by the stylesheet,
+  the script and the data (analyzer/heaptrace_analyze/html.py). Do not write these tokens
+  anywhere else, comments included.
+  The identifiers (id="...") below are used by viewer.js and by
+  tests/viewer/check_page.js: elements can be moved and styled freely, but
+  renaming an id also requires changing it in those two files.
+-->
+<style>
+__HEAPTRACE_CSS__
+</style>
+</head>
+<body>
+
+<header>
+  <h1>heaptrace</h1>
+  <div id="meta"></div>
+  <div id="banners"></div>
+</header>
+
+<main>
+  <section id="events-panel">
+    <h2>Events</h2>
+    <ol id="events"></ol>
+  </section>
+
+  <section id="main-panel">
+
+    <section id="controls">
+      <button id="btn-prev" type="button">Previous</button>
+      <button id="btn-play" type="button">Play</button>
+      <button id="btn-next" type="button">Next</button>
+      <label>Speed
+        <select id="speed">
+          <option value="1">1 event/s</option>
+          <option value="5" selected>5 events/s</option>
+          <option value="20">20 events/s</option>
+          <option value="100">100 events/s</option>
+        </select>
+      </label>
+      <input id="slider" type="range" min="0" max="0" value="0" step="1">
+      <div id="position"></div>
+    </section>
+
+    <section id="address-panel">
+      <h2>Address space</h2>
+      <label><input id="zoom" type="checkbox"> Fit scale to live blocks</label>
+      <div id="bar"></div>
+      <div id="bar-axis"><span id="axis-lo"></span><span id="axis-hi"></span></div>
+      <div id="bar-note"></div>
+      <div id="status"></div>
+      <div id="legend"></div>
+    </section>
+
+    <section id="detail-panel">
+      <h2>Selected block</h2>
+      <div id="detail">Click a block in the bar.</div>
+    </section>
+
+    <section id="chart-panel">
+      <h2>Live bytes</h2>
+      <svg id="chart" viewBox="0 0 600 150"></svg>
+    </section>
+
+    <section id="anomalies-panel">
+      <h2>Anomalies</h2>
+      <ul id="anomalies"></ul>
+    </section>
+
+  </section>
+</main>
+
+<script id="heaptrace-data" type="application/json">__HEAPTRACE_DATA__</script>
+<script>
+__HEAPTRACE_JS__
+</script>
+</body>
+</html>

@@ -1,8 +1,8 @@
-"""Orchestration : rejoue un journal analysé et rassemble tous les résultats.
+"""Orchestration: replays a parsed log and gathers all the results.
 
-C'est ce module qui relie parser, model, invariants et metrics. Il produit un
-objet Analysis que le rapport texte (report.py) et la page HTML (html.py)
-consomment.
+This module ties together parser, model, invariants and metrics. It produces an
+Analysis object consumed by the text report (report.py) and the HTML page
+(html.py).
 """
 from __future__ import annotations
 
@@ -19,15 +19,15 @@ from .parser import Event, Header, LogWarning, ParseResult
 @dataclass
 class Summary:
     event_count: int
-    counts: Dict[str, int]  # nombre d'événements par type : M, C, R, F
+    counts: Dict[str, int]  # number of events per type: M, C, R, F
     peak_bytes: int
-    peak_seq: Optional[int]  # None si aucun octet n'a jamais été vivant
+    peak_seq: Optional[int]  # None if no byte was ever live
     peak_blocks: int
     final_live_bytes: int
     final_live_blocks: int
     leak_count: int
     leak_bytes: int
-    anomaly_count: int  # anomalies hors fuites et hors informations
+    anomaly_count: int  # anomalies excluding leaks and informational entries
     info_count: int
     sample_step: int
     max_extent: int
@@ -40,8 +40,8 @@ class Analysis:
     header: Optional[Header]
     align: int
     events: List[Event]
-    blocks: List[Block]  # historique de tous les blocs
-    anomalies: List[Anomaly]  # toutes, informations et fuites comprises, par seq croissant
+    blocks: List[Block]  # history of all blocks
+    anomalies: List[Anomaly]  # all of them, including informational entries and leaks, by increasing seq
     series: List[Sample]
     summary: Summary
     warnings: List[LogWarning] = field(default_factory=list)
@@ -56,7 +56,7 @@ class Analysis:
 
     @property
     def errors(self) -> List[Anomaly]:
-        """Anomalies proprement dites : ni fuites, ni informations."""
+        """Actual anomalies: neither leaks nor informational entries."""
         return [a for a in self.anomalies if not a.is_info and a.type != invariants.LEAK]
 
 
@@ -65,7 +65,7 @@ def analyze(
     align: int = DEFAULT_ALIGN,
     target_points: int = SERIES_TARGET_POINTS,
 ) -> Analysis:
-    """Rejoue les événements dans l'ordre et calcule anomalies et métriques."""
+    """Replays the events in order and computes anomalies and metrics."""
     events = parsed.events
     heap = Heap(align)
     collector = SeriesCollector(len(events), target_points)
@@ -76,10 +76,10 @@ def analyze(
         heap.apply(event)
         collector.observe(index, event.seq, heap)
 
-    # Fin du journal : tout bloc encore vivant est une fuite.
+    # End of log: any block still live is a leak.
     leak_anomalies = invariants.leaks(heap.live)
     anomalies = heap.anomalies + leak_anomalies
-    anomalies.sort(key=lambda a: a.seq)  # tri stable : à seq égal, ordre de détection
+    anomalies.sort(key=lambda a: a.seq)  # stable sort: for equal seq, detection order
 
     series = collector.samples
     stats = summarize_series(series)

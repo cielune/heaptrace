@@ -1,10 +1,10 @@
 /*
- * simple.c : programme sain, allocations simples.
+ * simple.c: healthy program, simple allocations.
  *
- * Événements attendus dans le journal : M=2 C=1 R=1 F=3 (7 lignes).
- * Résultat attendu de l'analyse : 0 anomalie, 0 fuite, pic de 100 + 24 + 160 =
- * 284 octets vivants après le realloc.
- * Code de sortie du programme : 0.
+ * Expected events in the log: M=2 C=1 R=1 F=3 (7 lines).
+ * Expected analysis result: 0 anomalies, 0 leaks, peak of 100 + 24 + 160 =
+ * 284 live bytes after the realloc.
+ * Program exit code: 0.
  */
 #include "common.h"
 
@@ -22,7 +22,7 @@ int main(void)
     for (int i = 0; i < 10; i++)
         b[i] = i * i;
 
-    b = realloc(b, 160);            /* R : agrandit le calloc */
+    b = realloc(b, 160);            /* R: grows the calloc block */
     if (b == NULL)
         return 1;
     for (int i = 10; i < 20; i++)
@@ -31,7 +31,7 @@ int main(void)
     long sum = 0;
     for (int i = 0; i < 20; i++)
         sum += b[i];
-    say("simple: somme=%ld a[99]=%c\n", sum, a[99]);
+    say("simple: sum=%ld a[99]=%c\n", sum, a[99]);
 
     free(a);                        /* F */
     free(b);                        /* F */

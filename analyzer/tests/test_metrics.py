@@ -1,4 +1,4 @@
-"""Tâche 8 : métriques (octets vivants, pic, étendue, utilisation, fragmentation, échantillonnage)."""
+"""Task 8: metrics (live bytes, peak, extent, utilization, fragmentation, sampling)."""
 import pytest
 
 from heaptrace_analyze.analysis import analyze
@@ -17,16 +17,16 @@ from conftest import make_analysis
 
 
 def blocks(*pairs):
-    """Blocs (adresse, taille) triés par adresse."""
+    """Blocks (address, size) sorted by address."""
     return [Block(i, addr, size, i + 1) for i, (addr, size) in enumerate(pairs)]
 
 
-# --- définitions --------------------------------------------------------------
+# --- definitions --------------------------------------------------------------
 
 def test_reference_example_by_hand():
     # A [0x1000, 0x1100)  B [0x1200, 0x1300)  C [0x1800, 0x1900)
-    # trous : 0x100 et 0x500 -> somme 0x600 = 1536, plus grand 0x500 = 1280
-    # étendue : 0x1900 - 0x1000 = 0x900 = 2304 ; vivants : 3 * 256 = 768
+    # holes: 0x100 and 0x500 -> sum 0x600 = 1536, largest 0x500 = 1280
+    # extent: 0x1900 - 0x1000 = 0x900 = 2304; live: 3 * 256 = 768
     extent, holes, largest = snapshot(blocks((0x1000, 0x100), (0x1200, 0x100), (0x1800, 0x100)))
     assert (extent, holes, largest) == (2304, 1536, 1280)
     assert utilization(768, extent) == pytest.approx(1 / 3)
@@ -47,7 +47,7 @@ def test_single_block():
 
 
 def test_single_hole_means_zero_fragmentation_too():
-    # un seul trou : plus grand trou = somme des trous, donc 1 - 1 = 0
+    # a single hole: largest hole = sum of holes, so 1 - 1 = 0
     extent, holes, largest = snapshot(blocks((0x1000, 16), (0x2000, 16)))
     assert holes == largest == 0x1000 - 16
     assert fragmentation(holes, largest) == 0.0
@@ -66,14 +66,14 @@ def test_empty_heap():
 
 
 def test_overlapping_blocks_do_not_create_negative_holes():
-    # B est entièrement dans A ; C commence après un vrai trou
+    # B is entirely inside A; C starts after a real hole
     extent, holes, largest = snapshot(blocks((0x1000, 0x100), (0x1010, 0x10), (0x1200, 0x10)))
     assert (extent, holes, largest) == (0x210, 0x100, 0x100)
 
 
-# --- série calculée par l'analyse -----------------------------------------------
+# --- series computed by the analysis -----------------------------------------------
 
-def test_series_for_a_small_journal_has_one_point_per_event():
+def test_series_for_a_small_log_has_one_point_per_event():
     analysis = make_analysis(
         "M 1 256 0x1000\nM 2 256 0x1200\nM 3 256 0x1800\nF 4 0x1200\nF 5 0x1000\nF 6 0x1800\n"
     )
@@ -83,7 +83,7 @@ def test_series_for_a_small_journal_has_one_point_per_event():
     assert (third.live_bytes, third.live_blocks, third.extent) == (768, 3, 2304)
     assert third.utilization == pytest.approx(1 / 3)
     assert third.fragmentation == pytest.approx(1 / 6)
-    fourth = analysis.series[3]  # après F 0x1200 : A et C, un seul trou
+    fourth = analysis.series[3]  # after F 0x1200: A and C, a single hole
     assert (fourth.live_bytes, fourth.live_blocks) == (512, 2)
     assert fourth.fragmentation == 0.0
     last = analysis.series[-1]
@@ -119,7 +119,7 @@ def test_series_stats_none_when_nothing_was_ever_alive():
     assert summarize_series([]) is None
 
 
-# --- échantillonnage adaptatif ----------------------------------------------------
+# --- adaptive sampling ----------------------------------------------------
 
 @pytest.mark.parametrize(
     "events, step",
@@ -130,8 +130,8 @@ def test_sampling_step(events, step):
 
 
 def synthetic(n):
-    """n événements qui alternent malloc de 16 octets et free du même bloc (peu de blocs
-    vivants, donc des échantillons rapides à calculer)."""
+    """n events that alternate a 16-byte malloc and a free of the same block (few live
+    blocks, so samples are quick to compute)."""
     events = []
     for i in range(n):
         addr = 0x10000 + 32 * (i // 2)
@@ -147,14 +147,14 @@ def test_series_has_about_2000_points(n):
     points = len(analysis.series)
     assert points <= SERIES_TARGET_POINTS + 1
     assert points >= min(n, SERIES_TARGET_POINTS) // 2 if n > SERIES_TARGET_POINTS else points == n
-    assert analysis.series[-1].seq == n  # le dernier événement est toujours échantillonné
+    assert analysis.series[-1].seq == n  # the last event is always sampled
     seqs = [s.seq for s in analysis.series]
     assert seqs == sorted(set(seqs))
 
 
 def test_peak_is_exact_even_when_it_is_not_sampled():
-    # 10 000 événements, donc un échantillon tous les 5. Au seq 7, un énorme bloc est alloué
-    # puis libéré aussitôt : le pic tombe entre deux échantillons et doit pourtant être exact.
+    # 10,000 events, so one sample every 5. At seq 7, a huge block is allocated
+    # and freed right away: the peak falls between two samples and must still be exact.
     parsed = synthetic(10_000)
     parsed.events[6] = Event("M", 7, ptr=0x900000, size=10_000_000)
     parsed.events[7] = Event("F", 8, ptr=0x900000)
@@ -163,6 +163,6 @@ def test_peak_is_exact_even_when_it_is_not_sampled():
     assert (analysis.summary.peak_bytes, analysis.summary.peak_seq) == (10_000_000, 7)
     assert 7 not in [s.seq for s in analysis.series]
 
-def test_empty_journal_has_no_series():
+def test_empty_log_has_no_series():
     analysis = make_analysis("")
     assert analysis.series == [] and analysis.summary.peak_bytes == 0

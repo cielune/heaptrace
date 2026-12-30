@@ -1,21 +1,21 @@
-heaptrace : rapport d'analyse
-Journal : overlap_realloc.log (format v1, pid 306)
-Événements : 5 (M=2 C=0 R=1 F=2)
-  realloc : sur place 1
+heaptrace: analysis report
+Log: overlap_realloc.log (format v1, pid 306)
+Events: 5 (M=2 C=0 R=1 F=2)
+  realloc: in place 1
 
-Mémoire (tailles demandées, vues du programme) :
-  pic d'octets vivants : 192 octets au seq 3, dans 2 blocs
-  blocs vivants à la fin du journal : 0 (0 octet)
-  utilisation de l'étendue : moyenne 112.5 %, minimum 100.0 %
-  fragmentation externe : moyenne 0.000, maximum 0.000 (au seq 1)
+Memory (requested sizes, as seen by the program):
+  peak live bytes: 192 bytes at seq 3, in 2 blocks
+  live blocks at end of log: 0 (0 bytes)
+  extent utilization: mean 112.5%, minimum 100.0%
+  external fragmentation: mean 0.000, maximum 0.000 (at seq 1)
 
-Fuites : aucune
-Anomalies : 1
-  seq 3 : OVERLAP à 0x1000 : bloc 0x1000 (taille 128, alloué au seq 3) recouvre le bloc 0x1040 (taille 64, alloué au seq 2)
+Leaks: none
+Anomalies: 1
+  seq 3: OVERLAP at 0x1000: block 0x1000 (size 128, allocated at seq 3) overlaps block 0x1040 (size 64, allocated at seq 2)
 
-Résultat : 1 anomalie et 0 fuite (code de sortie 1)
+Result: 1 anomaly and 0 leaks (exit code 1)
 
-Limites : les métadonnées internes de l'allocateur (en-têtes, pointeurs, remplissage) ne sont
-  pas visibles du programme : elles se trouvent dans les trous et y sont comptées. Les tailles
-  sont celles demandées, pas celles réservées. Ces métriques décrivent l'espace d'adressage vu
-  du programme, pas la mémoire réellement consommée par l'allocateur.
+Limitations: the allocator's internal metadata (headers, pointers, padding) is not
+  visible to the program: it lies in the holes and is counted there. Sizes are the
+  requested ones, not the reserved ones. These metrics describe the address space
+  seen by the program, not the memory actually consumed by the allocator.

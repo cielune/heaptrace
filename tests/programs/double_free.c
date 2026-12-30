@@ -1,16 +1,16 @@
 /*
- * double_free.c : programme fautif, double free.
+ * double_free.c: faulty program, double free.
  *
- * Alloue un bloc de 48 octets, le libère, puis le libère une seconde fois.
+ * Allocates a 48-byte block, frees it, then frees it a second time.
  *
- * Événements attendus dans le journal : M=1 F=2 (3 lignes).
- * Résultat attendu de l'analyse : exactement 1 anomalie DOUBLE_FREE (au seq 3),
- * aucune autre, aucune fuite.
+ * Expected events in the log: M=1 F=2 (3 lines).
+ * Expected analysis result: exactly 1 DOUBLE_FREE anomaly (at seq 3),
+ * no other anomaly, no leak.
  *
- * Avec glibc, le second free est détecté ("free(): double free detected in
- * tcache 2") et le programme est tué par SIGABRT : code de sortie 134 dans un
- * shell, avec ou sans traceur. Le traceur journalise le free AVANT d'appeler
- * la vraie fonction, donc la ligne du second free est bien dans le journal.
+ * With glibc, the second free is detected ("free(): double free detected in
+ * tcache 2") and the program is killed by SIGABRT: exit code 134 in a
+ * shell, with or without the tracer. The tracer logs the free BEFORE calling
+ * the real function, so the line of the second free is in the log.
  */
 #include "common.h"
 
@@ -18,7 +18,7 @@
 
 int main(void)
 {
-    char *volatile p = malloc(48);  /* seq 1 ; volatile : pas de diagnostic du compilateur */
+    char *volatile p = malloc(48);  /* seq 1; volatile: no compiler diagnostic */
     if (p == NULL)
         return 1;
 
@@ -27,6 +27,6 @@ int main(void)
     say("double_free: second free...\n");
     free(p);                        /* seq 3 : DOUBLE_FREE */
 
-    say("double_free: atteint seulement avec un allocateur qui ne détecte rien\n");
+    say("double_free: reached only with an allocator that detects nothing\n");
     return 0;
 }

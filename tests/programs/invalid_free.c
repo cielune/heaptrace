@@ -1,23 +1,23 @@
 /*
- * invalid_free.c : programme fautif, free d'une adresse invalide.
+ * invalid_free.c: faulty program, free of an invalid address.
  *
- * Alloue puis libère correctement un bloc de 32 octets, puis appelle free sur
- * une adresse que l'allocateur n'a jamais retournée (l'intérieur d'un tableau
- * statique, rempli de zéros et aligné sur 16 octets).
+ * Allocates then correctly frees a 32-byte block, then calls free on an
+ * address the allocator never returned (the inside of a static array,
+ * zero-filled and aligned on 16 bytes).
  *
- * Événements attendus dans le journal : M=1 F=2 (3 lignes).
- * Résultat attendu de l'analyse : exactement 1 anomalie INVALID_FREE (au seq 3),
- * aucune autre, aucune fuite.
+ * Expected events in the log: M=1 F=2 (3 lines).
+ * Expected analysis result: exactly 1 INVALID_FREE anomaly (at seq 3),
+ * no other anomaly, no leak.
  *
- * Avec glibc, l'en-tête de bloc lu avant l'adresse est nul : free détecte
- * "free(): invalid pointer" et le programme est tué par SIGABRT (code 134
- * dans un shell), avec ou sans traceur.
+ * With glibc, the block header read before the address is zero: free detects
+ * "free(): invalid pointer" and the program is killed by SIGABRT (code 134
+ * in a shell), with or without the tracer.
  */
 #include "common.h"
 
 #include <stdlib.h>
 
-static char fake[64] __attribute__((aligned(16))); /* zéros */
+static char fake[64] __attribute__((aligned(16))); /* zeros */
 
 int main(void)
 {
@@ -26,12 +26,12 @@ int main(void)
         return 1;
 
     memset(p, 0x42, 32);
-    free(p);                                /* seq 2 : normal */
+    free(p);                                /* seq 2: normal */
 
-    char *volatile bad = fake + 16;         /* jamais retourné par malloc */
-    say("invalid_free: free d'une adresse inconnue...\n");
-    free(bad);                              /* seq 3 : INVALID_FREE */
+    char *volatile bad = fake + 16;         /* never returned by malloc */
+    say("invalid_free: free of an unknown address...\n");
+    free(bad);                              /* seq 3: INVALID_FREE */
 
-    say("invalid_free: atteint seulement avec un allocateur qui ne détecte rien\n");
+    say("invalid_free: reached only with an allocator that detects nothing\n");
     return 0;
 }
